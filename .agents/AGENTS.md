@@ -33,7 +33,6 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
-  },
 });
 ```
 
@@ -81,3 +80,19 @@ Pemeriksaan pengujian dijalankan melalui baris perintah:
 npm run test:coverage
 npx playwright test
 ```
+
+### 5. Protokol Linter & Formatter Pra-Commit
+
+Agent WAJIB menjalankan verifikasi linter dan perapian kode sebelum meminta persetujuan commit:
+
+1. Analisis Kualitas Kode (ESLint v9 Flat Config):
+```bash
+npm run lint
+```
+Seluruh temuan error wajib diselesaikan sebelum pengajuan status selesai.
+
+2. Pemformatan Kode (Prettier):
+```bash
+npm run format
+```
+Formatter hanya dijalankan di akhir sesaat sebelum pengajuan commit, dilarang dijalankan di tengah proses pengerjaan. Berkas `*.md` dilindungi melalui `.prettierignore`.
