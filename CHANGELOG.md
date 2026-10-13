@@ -11,3 +11,23 @@ Seluruh perubahan relevan pada repositori Frontend Bridge Care didokumentasikan 
 - Registri token desain komponen antarmuka (`docs/registry/COMPONENT_TOKENS.md`).
 - Dokumen ADR, Known Issues, dan Glosarium teknis frontend.
 - Berkas panduan operasional agen pada `.agents/AGENTS.md`.
+- Inisialisasi aplikasi SPA berbasis Vite, React 19, dan TypeScript Strict Mode.
+- Konfigurasi token Tailwind CSS sesuai registri desain sistem.
+- Implementasi pustaka komponen antarmuka terstandarisasi (`Button`, `Input`, `StatusBadge`, `Modal`, `DataTable`, `StatCard`, `Skeleton`, `EmptyState`).
+- Konfigurasi klien HTTP (`apiClient`) dan QueryClient TanStack Query v5.
+- Konfigurasi state store global Zustand (`authStore`, `uiStore`).
+- Konfigurasi dev environment kontainer Docker dan integrasi HMR reverse proxy Caddy.
+- Setup pengujian unit dan cakupan kode berbasis Vitest.
+- Penambahan pustaka pendukung simulasi aksi pengujian `@testing-library/user-event`.
+- Konfigurasi linter kode ESLint v9 Flat Config (`eslint.config.js`).
+- Konfigurasi pemformat kode Prettier (`.prettierrc`) dan proteksi dokumen markdown (`.prettierignore`).
+- Penambahan skrip verifikasi `lint`, `lint:fix`, `format`, dan `format:check` pada manifest proyek.
+- Dokumen panduan referensi perintah CLI operasional frontend pada `docs/CLI_CHEATSHEET.md`.
+
+
+### Diubah
+- Migrasi engine Tailwind CSS ke versi 4 berbasis CSS-first direktif `@theme` dan plugin `@tailwindcss/vite`.
+
+### Dihapus
+- Eliminasi berkas konfigurasi usang `postcss.config.js` dan `tailwind.config.ts`.
+- Pencopotan dependensi `postcss` dan `autoprefixer`.
