@@ -21,8 +21,13 @@ Seluruh perubahan relevan pada repositori Frontend Bridge Care didokumentasikan 
 - Penambahan pustaka pendukung simulasi aksi pengujian `@testing-library/user-event`.
 - Konfigurasi linter kode ESLint v9 Flat Config (`eslint.config.js`).
 - Konfigurasi pemformat kode Prettier (`.prettierrc`) dan proteksi dokumen markdown (`.prettierignore`).
-- Penambahan skrip verifikasi `lint`, `lint:fix`, `format`, dan `format:check` pada manifest proyek.
 - Dokumen panduan referensi perintah CLI operasional frontend pada `docs/CLI_CHEATSHEET.md`.
+- Halaman autentikasi `LoginPage.tsx` dan `RegisterPage.tsx` disertai formulir pendaftaran multi-peran pasien dan tenaga medis.
+- Komponen pembungkus otorisasi rute `ProtectedRoute.tsx` dan `RoleGuard.tsx`.
+- Komponen antarmuka katalog tindakan medis `ServiceCatalogPage.tsx` dan direktori tenaga medis terverifikasi `ProviderDirectory.tsx`.
+- Wizard reservasi home care `SlotBookingWizard.tsx` disertai integrasi timer hitung mundur kunci slot 15 menit.
+- Dialog pembayaran transaksi `PaymentModal.tsx` terintegrasi Midtrans Snap serta tombol simulator callback webhook lokal.
+- Komponen riwayat reservasi dan tagihan `BillingHistoryPage.tsx` terintegrasi dengan tabel data dan `PaymentStatusIndicator.tsx`.
 
 
 ### Diubah
