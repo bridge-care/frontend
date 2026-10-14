@@ -1,1 +1,4 @@
-export * from '@/stores/authStore';
+export * from './LoginPage';
+export * from './RegisterPage';
+export * from './ProtectedRoute';
+export * from './RoleGuard';
