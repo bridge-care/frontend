@@ -5,6 +5,9 @@ Seluruh perubahan relevan pada repositori Frontend Bridge Care didokumentasikan 
 ## [Unreleased]
 
 ### Ditambahkan
+- Komponen `ErrorBoundary.tsx` untuk penanganan galat runtime komponen antarmuka dengan opsi pemulihan sesi.
+- Komponen `FileUpload.tsx` dengan dukungan drag-and-drop, validasi ukuran berkas 5MB, pengecekan MIME type, dan integrasi endpoint unggah backend.
+- Injeksi otomatis header `X-Request-ID` dan penanganan batas multipart pada klien HTTP (`src/lib/apiClient.ts`).
 - Inisialisasi spesifikasi sistem desain visual dan panduan antarmuka (`docs/UI_GUIDELINES.md`).
 - Dokumen pemetaan pengelolaan status aplikasi (`docs/STATE_MANAGEMENT_MAP.md`).
 - Dokumen pemetaan batas modul fitur (`docs/MODULE_BOUNDARY_MAP.md`).
