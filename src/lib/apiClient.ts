@@ -29,6 +29,17 @@ export async function apiClient<T>(
     ...(options.headers as Record<string, string>),
   };
 
+  if (!headers['X-Request-ID']) {
+    headers['X-Request-ID'] =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : 'req-' + Math.random().toString(36).substring(2, 15);
+  }
+
+  if (options.body instanceof FormData) {
+    delete headers['Content-Type'];
+  }
+
   if (token && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${token}`;
   }
