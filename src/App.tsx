@@ -14,6 +14,11 @@ import {
   type BookingCreatedResult,
 } from '@/features/booking';
 import { PaymentModal, BillingHistoryPage } from '@/features/payment';
+import {
+  DoctorConsultationSchedule,
+  ConsultationRoom,
+  MedicalPrescriptionForm,
+} from '@/features/consultation';
 
 import {
   Activity,
@@ -28,7 +33,16 @@ import {
 } from 'lucide-react';
 
 type ActiveTab =
-  'overview' | 'wizard' | 'catalog' | 'providers' | 'history' | 'login' | 'register';
+  | 'overview'
+  | 'wizard'
+  | 'catalog'
+  | 'providers'
+  | 'consultation'
+  | 'room'
+  | 'prescription'
+  | 'history'
+  | 'login'
+  | 'register';
 
 interface MockServiceOrder {
   id: string;
@@ -77,6 +91,7 @@ export function App() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [activeBooking, setActiveBooking] = useState<BookingCreatedResult | null>(null);
+  const [activeConsultationId, setActiveConsultationId] = useState<string | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   const { user, isAuthenticated, clearAuth } = useAuthStore();
@@ -156,6 +171,16 @@ export function App() {
               }`}
             >
               Direktori Nakes
+            </button>
+            <button
+              onClick={() => setActiveTab('consultation')}
+              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                activeTab === 'consultation' || activeTab === 'room'
+                  ? 'bg-surface-bg text-primary-700 font-semibold'
+                  : 'text-text-muted hover:text-text-main'
+              }`}
+            >
+              Telekonsultasi Dokter
             </button>
             <button
               onClick={() => setActiveTab('history')}
@@ -320,6 +345,50 @@ export function App() {
         {activeTab === 'providers' && (
           <div className="space-y-4">
             <ProviderDirectory onSelectProvider={() => setActiveTab('wizard')} />
+          </div>
+        )}
+
+        {activeTab === 'consultation' && (
+          <div className="space-y-4">
+            <DoctorConsultationSchedule
+              onJoinRoom={(id) => {
+                setActiveConsultationId(id);
+                setActiveTab('room');
+              }}
+              onInitiatePayment={(paymentDetails) => {
+                setActiveBooking({
+                  id: paymentDetails.consultationId,
+                  bookingCode: paymentDetails.orderId,
+                  totalPrice: paymentDetails.amount,
+                  paymentDetails: {
+                    orderId: paymentDetails.orderId,
+                    snapToken: paymentDetails.snapToken,
+                    redirectUrl: '',
+                  },
+                });
+                setIsPaymentModalOpen(true);
+              }}
+            />
+          </div>
+        )}
+
+        {activeTab === 'room' && activeConsultationId && (
+          <div className="space-y-4">
+            <ConsultationRoom
+              consultationId={activeConsultationId}
+              onLeaveRoom={() => setActiveTab('consultation')}
+              onOpenPrescriptionForm={() => setActiveTab('prescription')}
+            />
+          </div>
+        )}
+
+        {activeTab === 'prescription' && activeConsultationId && (
+          <div className="space-y-4">
+            <MedicalPrescriptionForm
+              consultationId={activeConsultationId}
+              onSuccess={() => setActiveTab('consultation')}
+              onCancel={() => setActiveTab('consultation')}
+            />
           </div>
         )}
 
