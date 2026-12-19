@@ -45,10 +45,7 @@ describe('useConsultationSocket Hook', () => {
   it('obtains ticket via HTTP post and opens WebSocket without JWT in query', async () => {
     const mockTicket = 'mock-secure-ticket-123';
     vi.mocked(apiClient.post).mockResolvedValueOnce({
-      data: {
-        success: true,
-        data: { ticket: mockTicket },
-      },
+      ticket: mockTicket,
     } as never);
 
     const { result, unmount } = renderHook(() =>
@@ -56,7 +53,9 @@ describe('useConsultationSocket Hook', () => {
     );
 
     await waitFor(() => {
-      expect(apiClient.post).toHaveBeenCalledWith('/api/v1/consultations/c-test-01/ws-ticket');
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/api/v1/consultations/c-test-01/ws-ticket'
+      );
     });
 
     await waitFor(() => {
@@ -64,17 +63,13 @@ describe('useConsultationSocket Hook', () => {
     });
 
     expect(apiClient.post).toHaveBeenCalledTimes(1);
-
     unmount();
   });
 
   it('handles session termination event and stops without reconnect loop', async () => {
     const mockTicket = 'mock-secure-ticket-456';
     vi.mocked(apiClient.post).mockResolvedValueOnce({
-      data: {
-        success: true,
-        data: { ticket: mockTicket },
-      },
+      ticket: mockTicket,
     } as never);
 
     const onTerminated = vi.fn();

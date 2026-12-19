@@ -95,17 +95,14 @@ export function SlotBookingWizard({
     const endDateTime = new Date(startDateTime.getTime() + hours * 60 * 60 * 1000);
 
     try {
-      const result = await apiClient<BookingCreatedResult>('/v1/bookings', {
-        method: 'POST',
-        body: JSON.stringify({
-          healthcare_provider_id: selectedProvider.provider_id,
-          service_id: selectedService?.id,
-          start_time: startDateTime.toISOString(),
-          end_time: endDateTime.toISOString(),
-          service_address: serviceAddress,
-          service_latitude: -6.2088,
-          service_longitude: 106.8456,
-        }),
+      const result = await apiClient.post<BookingCreatedResult>('/v1/bookings', {
+        healthcare_provider_id: selectedProvider.provider_id,
+        service_id: selectedService?.id,
+        start_time: startDateTime.toISOString(),
+        end_time: endDateTime.toISOString(),
+        service_address: serviceAddress,
+        service_latitude: -6.2088,
+        service_longitude: 106.8456,
       });
 
       if (result.lock_expires_at) {

@@ -21,7 +21,9 @@ describe('MedicalPrescriptionForm Component', () => {
     vi.clearAllMocks();
   });
 
-  const renderComponent = (props: { onSuccess?: () => void; onCancel?: () => void } = {}) => {
+  const renderComponent = (
+    props: { onSuccess?: () => void; onCancel?: () => void } = {}
+  ) => {
     return render(
       <QueryClientProvider client={queryClient}>
         <MedicalPrescriptionForm
@@ -45,20 +47,21 @@ describe('MedicalPrescriptionForm Component', () => {
 
   it('submits medical summary and prescription successfully', async () => {
     vi.mocked(apiClient.post).mockResolvedValueOnce({
-      data: { success: true },
+      consultation_id: 'c-test-123',
+      status: 'SUMMARY_FILED',
     } as never);
 
     const onSuccess = vi.fn();
     renderComponent({ onSuccess });
 
     const summaryInput = screen.getByPlaceholderText(/Tuliskan anamnesis singkat/i);
-    await userEvent.type(summaryInput, 'Pasien mengalami demam dan batuk 3 hari');
+    await userEvent.type(summaryInput, 'Demam dan batuk 3 hari');
 
     const drugNameInput = screen.getByPlaceholderText(/Nama obat & sediaan/i);
     await userEvent.type(drugNameInput, 'Amoxicillin 500mg');
 
     const dosageInput = screen.getByPlaceholderText(/Dosis/i);
-    await userEvent.type(dosageInput, '3x1 tablet sesudah makan');
+    await userEvent.type(dosageInput, '3x1 sesudah makan');
 
     const submitBtn = screen.getByRole('button', { name: /Kirim Resume & Resep/i });
     await userEvent.click(submitBtn);
@@ -67,12 +70,12 @@ describe('MedicalPrescriptionForm Component', () => {
       expect(apiClient.post).toHaveBeenCalledWith(
         '/api/v1/consultations/c-test-123/summary',
         expect.objectContaining({
-          medical_summary: 'Pasien mengalami demam dan batuk 3 hari',
+          medical_summary: 'Demam dan batuk 3 hari',
           prescription_data: {
             medicines: [
               {
                 name: 'Amoxicillin 500mg',
-                dosage: '3x1 tablet sesudah makan',
+                dosage: '3x1 sesudah makan',
                 quantity: 1,
               },
             ],

@@ -3,14 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
 import { Button } from '@/components/ui/Button';
 import type { PrescriptionItem } from './types';
-import {
-  FileText,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  AlertCircle,
-  Pill,
-} from 'lucide-react';
+import { FileText, Plus, Trash2, CheckCircle2, AlertCircle, Pill } from 'lucide-react';
 
 interface MedicalPrescriptionFormProps {
   consultationId: string;
@@ -43,11 +36,7 @@ export function MedicalPrescriptionForm({
           validMedicines.length > 0 ? { medicines: validMedicines } : null,
       };
 
-      const res = await apiClient.post(
-        `/api/v1/consultations/${consultationId}/summary`,
-        payload
-      );
-      return res.data;
+      return apiClient.post(`/api/v1/consultations/${consultationId}/summary`, payload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['consultation', consultationId] });
@@ -88,7 +77,8 @@ export function MedicalPrescriptionForm({
             Resume Diagnosa & Resep Obat Elektronik
           </h2>
           <p className="text-xs text-text-muted">
-            Lengkapi catatan pemeriksaan klinis dan instruksi preskripsi digital untuk pasien
+            Lengkapi catatan pemeriksaan klinis dan instruksi preskripsi digital untuk
+            pasien
           </p>
         </div>
       </div>
@@ -122,7 +112,7 @@ export function MedicalPrescriptionForm({
             </h3>
           </div>
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             onClick={handleAddMedicine}
             leftIcon={<Plus className="w-3.5 h-3.5" />}
@@ -142,9 +132,7 @@ export function MedicalPrescriptionForm({
                   type="text"
                   placeholder="Nama obat & sediaan (cth: Paracetamol 500mg)"
                   value={med.name}
-                  onChange={(e) =>
-                    handleMedicineChange(index, 'name', e.target.value)
-                  }
+                  onChange={(e) => handleMedicineChange(index, 'name', e.target.value)}
                   className="w-full bg-surface-card border border-surface-border rounded-control px-3 py-1.5 text-xs text-text-main focus:outline-hidden focus:border-primary-500"
                 />
               </div>
@@ -154,9 +142,7 @@ export function MedicalPrescriptionForm({
                   type="text"
                   placeholder="Dosis (cth: 3x1 sesudah makan)"
                   value={med.dosage}
-                  onChange={(e) =>
-                    handleMedicineChange(index, 'dosage', e.target.value)
-                  }
+                  onChange={(e) => handleMedicineChange(index, 'dosage', e.target.value)}
                   className="w-full bg-surface-card border border-surface-border rounded-control px-3 py-1.5 text-xs text-text-main focus:outline-hidden focus:border-primary-500"
                 />
               </div>
@@ -168,11 +154,7 @@ export function MedicalPrescriptionForm({
                   placeholder="Jumlah"
                   value={med.quantity}
                   onChange={(e) =>
-                    handleMedicineChange(
-                      index,
-                      'quantity',
-                      parseInt(e.target.value) || 1
-                    )
+                    handleMedicineChange(index, 'quantity', parseInt(e.target.value) || 1)
                   }
                   className="w-full bg-surface-card border border-surface-border rounded-control px-3 py-1.5 text-xs text-text-main text-center focus:outline-hidden focus:border-primary-500"
                 />

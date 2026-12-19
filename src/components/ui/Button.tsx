@@ -21,9 +21,9 @@ const variantStyles: Record<ButtonVariant, string> = {
   outline:
     'bg-transparent text-text-main border-surface-border hover:bg-surface-bg focus:ring-primary-600',
   danger:
-    'bg-status-danger text-white border-transparent hover:bg-red-700 focus:ring-status-danger',
+    'bg-status-danger text-white border-transparent hover:bg-danger-700 focus:ring-status-danger',
   ghost:
-    'bg-transparent text-text-muted border-transparent hover:bg-surface-muted focus:ring-slate-500',
+    'bg-transparent text-text-muted border-transparent hover:bg-surface-muted focus:ring-text-muted',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

@@ -29,7 +29,7 @@ export function ServiceCatalogPage({
     isError,
   } = useQuery({
     queryKey: ['serviceCatalogs'],
-    queryFn: () => apiClient<ServiceCatalogItem[]>('/v1/services'),
+    queryFn: () => apiClient.get<ServiceCatalogItem[]>('/v1/services'),
   });
 
   if (isLoading) {

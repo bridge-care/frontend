@@ -1,10 +1,10 @@
-FROM node:22-alpine AS dev
+FROM oven/bun:1-alpine AS dev
 
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json bun.lock ./
 
-RUN npm install
+RUN bun install --frozen-lockfile
 
 COPY . .
 
@@ -13,4 +13,4 @@ ENV VITE_DEV_PORT=5173
 
 EXPOSE 5173
 
-CMD ["npm", "run", "dev"]
+CMD ["bun", "run", "dev"]

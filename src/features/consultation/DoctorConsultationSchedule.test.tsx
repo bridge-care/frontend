@@ -22,15 +22,17 @@ describe('DoctorConsultationSchedule Component', () => {
     vi.clearAllMocks();
   });
 
-  const renderComponent = (props: {
-    onJoinRoom?: (id: string) => void;
-    onInitiatePayment?: (p: {
-      orderId: string;
-      snapToken: string;
-      amount: number;
-      consultationId: string;
-    }) => void;
-  } = {}) => {
+  const renderComponent = (
+    props: {
+      onJoinRoom?: (id: string) => void;
+      onInitiatePayment?: (p: {
+        orderId: string;
+        snapToken: string;
+        amount: number;
+        consultationId: string;
+      }) => void;
+    } = {}
+  ) => {
     return render(
       <QueryClientProvider client={queryClient}>
         <DoctorConsultationSchedule
@@ -44,39 +46,29 @@ describe('DoctorConsultationSchedule Component', () => {
   it('renders doctors list and initiates consultation', async () => {
     vi.mocked(apiClient.get).mockImplementation((url: string) => {
       if (url === '/api/v1/consultations') {
-        return Promise.resolve({ data: { success: true, data: [] } });
+        return Promise.resolve([]);
       }
       if (url.includes('/api/v1/providers')) {
-        return Promise.resolve({
-          data: {
-            success: true,
-            data: [
-              {
-                id: 'doc-01',
-                name: 'dr. Handoko, Sp.PD',
-                specialization: 'Dokter Spesialis Penyakit Dalam',
-                isVerified: true,
-                price: 150000,
-              },
-            ],
+        return Promise.resolve([
+          {
+            id: 'doc-01',
+            name: 'dr. Handoko, Sp.PD',
+            specialization: 'Dokter Spesialis Penyakit Dalam',
+            isVerified: true,
+            price: 150000,
           },
-        });
+        ]);
       }
-      return Promise.resolve({ data: { success: true, data: [] } });
+      return Promise.resolve([]);
     });
 
     vi.mocked(apiClient.post).mockResolvedValueOnce({
-      data: {
-        success: true,
-        data: {
-          consultation_id: 'c-new-01',
-          payment_details: {
-            order_id: 'ORDER-01',
-            snap_token: 'snap-token-01',
-          },
-          price: 150000,
-        },
+      consultation_id: 'c-new-01',
+      payment_details: {
+        order_id: 'ORDER-01',
+        snap_token: 'snap-token-01',
       },
+      price: 150000,
     });
 
     const onInitiatePayment = vi.fn();

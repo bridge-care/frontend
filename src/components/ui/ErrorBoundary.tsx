@@ -1,4 +1,4 @@
-import React, { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { Button } from './Button';
 
@@ -54,7 +54,8 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <h2 className="text-xl font-bold text-gray-900">Terjadi Kesalahan Aplikasi</h2>
           <p className="mt-2 max-w-md text-sm text-gray-600">
-            {this.state.error?.message || 'Komponen visual mengalami kegagalan tak terduga.'}
+            {this.state.error?.message ||
+              'Komponen visual mengalami kegagalan tak terduga.'}
           </p>
           <div className="mt-6 flex gap-3">
             <Button variant="outline" onClick={() => window.location.reload()}>

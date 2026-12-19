@@ -21,14 +21,15 @@ export interface PatientBookingRecord {
 
 export function BillingHistoryPage() {
   const {
-    data: bookings,
+    data: bookingsPage,
     isLoading,
     isError,
     refetch,
   } = useQuery({
     queryKey: ['myBookings'],
-    queryFn: () => apiClient<PatientBookingRecord[]>('/v1/bookings'),
+    queryFn: () => apiClient.getPaginated<PatientBookingRecord>('/v1/bookings'),
   });
+  const bookings = bookingsPage?.data ?? [];
 
   if (isLoading) {
     return (

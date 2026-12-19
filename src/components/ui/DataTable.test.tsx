@@ -10,12 +10,12 @@ interface TestItem {
 }
 
 const testData: TestItem[] = [
-  { id: '1', name: 'Andi', role: 'Perawat' },
-  { id: '2', name: 'Bambang', role: 'Dokter' },
+  { id: '1', name: 'Bambang', role: 'Dokter' },
+  { id: '2', name: 'Andi', role: 'Perawat' },
 ];
 
 const testColumns: ColumnDef<TestItem>[] = [
-  { header: 'Nama', accessorKey: 'name' },
+  { header: 'Nama', accessorKey: 'name', sortable: true },
   { header: 'Peran', accessorKey: 'role' },
 ];
 
@@ -25,6 +25,19 @@ describe('DataTable Component', () => {
     expect(screen.getByText('Nama')).toBeInTheDocument();
     expect(screen.getByText('Andi')).toBeInTheDocument();
     expect(screen.getByText('Bambang')).toBeInTheDocument();
+  });
+
+  it('sorts rows ascending and descending when sortable header clicked', async () => {
+    render(<DataTable data={testData} columns={testColumns} />);
+    const sortBtn = screen.getByRole('button', { name: /urutkan berdasarkan nama/i });
+    await userEvent.click(sortBtn);
+
+    const rowsAsc = screen.getAllByRole('row');
+    expect(rowsAsc[1]).toHaveTextContent('Andi');
+
+    await userEvent.click(sortBtn);
+    const rowsDesc = screen.getAllByRole('row');
+    expect(rowsDesc[1]).toHaveTextContent('Bambang');
   });
 
   it('renders empty state when data is empty', () => {
@@ -38,6 +51,23 @@ describe('DataTable Component', () => {
       <DataTable data={testData} columns={testColumns} onRowClick={handleRowClick} />
     );
     await userEvent.click(screen.getByText('Andi'));
-    expect(handleRowClick).toHaveBeenCalledWith(testData[0]);
+    expect(handleRowClick).toHaveBeenCalledWith(testData[1]);
+  });
+
+  it('renders accessible pagination and cursor pagination controls', async () => {
+    const onNext = vi.fn();
+    const onPrev = vi.fn();
+    render(
+      <DataTable
+        data={testData}
+        columns={testColumns}
+        cursorPagination={{ hasMore: true, hasPrev: true, onNext, onPrev }}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /muat data berikutnya/i }));
+    await userEvent.click(screen.getByRole('button', { name: /muat data sebelumnya/i }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(onPrev).toHaveBeenCalledTimes(1);
   });
 });

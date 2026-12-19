@@ -1,7 +1,7 @@
 # ADR-003: Resolusi Peer Dependency React 19 via Overrides NPM
 
 **Tanggal:** 2026-10-14  
-**Status:** Diterima
+**Status:** Digantikan oleh adr-008-migrasi-bun-dan-klien-tahan-evolusi.md
 
 ## Konteks
 

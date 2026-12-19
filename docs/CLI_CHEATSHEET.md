@@ -1,89 +1,95 @@
 # Panduan Perintah Baris Perintah (CLI Cheatsheet) Frontend
 
-Dokumen ini memuat kumpulan perintah operasional yang digunakan untuk pengembangan antarmuka React 19 SPA pada repositori frontend Bridge Care.
+Dokumen ini memuat kumpulan perintah operasional yang digunakan untuk pengembangan antarmuka React 19 SPA pada repositori frontend Bridge Care memakai Bun.
 
 ---
 
 ## 1. Menjalankan Aplikasi di Lingkungan Lokal
 
 ### A. Menjalankan Server Pengembangan (Vite HMR)
-Server pengembangan lokal berjalan pada `http://127.0.0.1:28481` (mengikuti `VITE_DEV_HOST` dan `VITE_DEV_PORT`) dengan penerusan proxy `/api`, `/ws`, dan `/uploads` menuju `VITE_PROXY_TARGET` (`http://127.0.0.1:28480`):
+Server pengembangan lokal membaca `VITE_DEV_HOST` dan `VITE_DEV_PORT` (bawaan `http://127.0.0.1:28481`) dengan penerusan proxy `/api`, `/ws`, `/uploads`, dan `/swagger` (khusus dev) menuju `VITE_PROXY_TARGET` (bawaan `http://127.0.0.1:28480`):
 ```bash
-npm run dev
+bun run dev
 ```
 
 ### B. Pratinjau Hasil Kompilasi Produksi Secara Lokal
 ```bash
-npm run preview
+bun run preview
 ```
 
 ---
 
-## 2. Pengujian dan Validasi Kode
+## 2. Pengujian, Kontrak OpenAPI, dan Validasi Kode
 
 ### A. Menjalankan Seluruh Unit Test (Vitest)
 ```bash
-npm run test
+bun run test
 ```
 
 ### B. Menjalankan Pengujian Disertai Analisis Cakupan Kode
 ```bash
-npm run test:coverage
+bun run test:coverage
 ```
 
-### C. Menjalankan Pengujian Alur Antarmuka End-to-End (Playwright)
+### C. Menjalankan Pengujian Antarmuka End-to-End (Playwright)
 ```bash
-npx playwright test
+bunx playwright test
+```
+
+### D. Pembangkitan & Pemeriksaan Tipe OpenAPI
+```bash
+bun run api:types
+bun run api:types:check
 ```
 
 ---
 
-## 3. Analisis Kualitas Kode & Pemformatan (Linting & Formatting)
+## 3. Analisis Kualitas Kode & Pemformatan
 
-### A. Menjalankan Analisis Statis Linter (ESLint v9 Flat Config)
+### A. Menjalankan Linter (ESLint v9 Flat Config)
 ```bash
-npm run lint
+bun run lint
 ```
 
 ### B. Perbaikan Kesalahan Linter Otomatis
 ```bash
-npm run lint:fix
+bun run lint:fix
 ```
 
 ### C. Memeriksa Kepatuhan Format Kode (Prettier Check)
 ```bash
-npm run format:check
+bun run format:check
 ```
 
 ### D. Menjalankan Pemformatan Kode Otomatis (Prettier Write)
 ```bash
-npm run format
+bun run format
 ```
 
 ---
 
-## 4. Kompilasi dan Build Bundle Produksi
+## 4. Kompilasi Bundle Produksi
 
-### A. Validasi Tipe Data TypeScript dan Kompilasi Vite
 ```bash
-npm run build
+bun run build
 ```
 
 ---
 
-## 5. Manajemen Dependensi Modul Frontend
+## 5. Manajemen Dependensi & Audit
 
-### A. Memasang Seluruh Dependensi Proyek
+### A. Memasang Dependensi Sesuai Lockfile
 ```bash
-npm install
+bun install --frozen-lockfile
 ```
 
-### B. Memasang Dependensi Runtime Baru
+### B. Memeriksa Kerentanan Dependensi
 ```bash
-npm install <nama-paket>
+bun audit
 ```
 
-### C. Memasang Dependensi Khusus Pengembangan (DevDependencies)
+### C. Memasang Dependensi Runtime atau Pengembangan Baru
 ```bash
-npm install -D <nama-paket>
+bun add <nama-paket>
+bun add -d <nama-paket>
 ```

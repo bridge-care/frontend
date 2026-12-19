@@ -8,7 +8,7 @@ import { LogIn } from 'lucide-react';
 
 interface LoginResponse {
   user: UserProfile;
-  token: string;
+  access_token: string;
 }
 
 interface LoginPageProps {
@@ -17,11 +17,11 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onSuccess, onSwitchToRegister }: LoginPageProps) {
-  const [email, setEmail] = useState('pasien@bridgecare.local');
-  const [password, setPassword] = useState('Password123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const setUser = useAuthStore((state) => state.setUser);
+  const setSession = useAuthStore((state) => state.setSession);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -29,15 +29,13 @@ export function LoginPage({ onSuccess, onSwitchToRegister }: LoginPageProps) {
     setErrorMessage('');
 
     try {
-      const data = await apiClient<LoginResponse>('/v1/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
-      });
+      const data = await apiClient.post<LoginResponse>(
+        '/v1/auth/login',
+        { email, password },
+        { skipAuthRefresh: true }
+      );
 
-      if (data.token) {
-        localStorage.setItem('access_token', data.token);
-      }
-      setUser(data.user);
+      setSession(data.user, data.access_token);
       if (onSuccess) {
         onSuccess();
       }
