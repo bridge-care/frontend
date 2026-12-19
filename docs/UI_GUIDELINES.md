@@ -306,4 +306,7 @@ Bar navigasi atas pada ruang telekonsultasi WebRTC menggunakan timer terstandari
 
 Kontainer peta pelacakan ambulans dan alamat pasien:
 - Border luar `#E2E8F0`, radius `8px`, overflow terpotong (`overflow-hidden`).
+- Stylesheet `leaflet/dist/leaflet.css` dibundel secara lokal melalui Vite tanpa tautan CDN.
+- Label HTML pada marker `L.divIcon` wajib melewati fungsi escaping karakter HTML sebelum dirender.
+- Lifecycle peta dikelola secara imperatif dengan pemanggilan `map.remove()` pada pembersihan `useEffect` saat komponen unmount.
 - Floating control overlay: Seluruh panel kontrol di atas peta wajib memiliki latar `#FFFFFF` dengan opacity 95%, border `#E2E8F0`, shadow `shadow-md`, dan radius `6px`.

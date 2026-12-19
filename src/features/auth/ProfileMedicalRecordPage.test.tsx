@@ -100,6 +100,14 @@ describe('ProfileMedicalRecordPage Component', () => {
     const nameInput = screen.getByLabelText(/nama lengkap/i);
     await userEvent.clear(nameInput);
     await userEvent.type(nameInput, 'Pasien Baru');
+    await userEvent.selectOptions(screen.getByLabelText(/jenis kelamin/i), 'MALE');
+    await userEvent.type(screen.getByLabelText(/golongan darah/i), '+');
+    await userEvent.type(screen.getByLabelText(/alamat lengkap/i), 'Jl. Sudirman');
+    await userEvent.type(screen.getByLabelText(/riwayat alergi/i), ' Dingin');
+    await userEvent.type(screen.getByLabelText(/riwayat penyakit kronis/i), 'Tidak ada');
+    await userEvent.type(screen.getByLabelText(/catatan medis tambahan/i), 'Stabil');
+    await userEvent.type(screen.getByLabelText(/nama kontak darurat/i), 'Rina');
+    await userEvent.type(screen.getByLabelText(/telepon kontak darurat/i), '08129999');
     await userEvent.click(
       screen.getByRole('button', { name: /simpan perubahan profil/i })
     );

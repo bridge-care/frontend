@@ -1,4 +1,12 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { CatalogManagementView } from '@/features/admin/CatalogManagementView';
+import { FinancialAuditLedger } from '@/features/admin/FinancialAuditLedger';
+import { FleetManagementView } from '@/features/admin/FleetManagementView';
+import { OperationsMetricsDashboard } from '@/features/admin/OperationsMetricsDashboard';
+import { ProviderApprovalTable } from '@/features/admin/ProviderApprovalTable';
+import { DispatcherRadarConsole } from '@/features/ambulance/DispatcherRadarConsole';
+import { DriverCompanionConsole } from '@/features/ambulance/DriverCompanionConsole';
+import { EmergencyRequestPage } from '@/features/ambulance/EmergencyRequestPage';
 import { ProfileMedicalRecordPage } from '@/features/auth/ProfileMedicalRecordPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RoleGuard } from '@/features/auth/RoleGuard';
@@ -8,8 +16,9 @@ import { ServiceCatalogPage } from '@/features/booking/ServiceCatalogPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { BillingHistoryPage } from '@/features/payment/BillingHistoryPage';
 import { AppShell } from './AppShell';
-import { NotFoundPage, RouteNoticePage } from './RoutePlaceholders';
+import { NotFoundPage } from './RoutePlaceholders';
 import {
+  AmbulanceTrackingRouteView,
   BookingRouteView,
   ConsultationRoomRouteView,
   ConsultationRouteView,
@@ -124,10 +133,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['PATIENT']}>
-              <RouteNoticePage
-                title="Panggilan Ambulans Darurat"
-                description="Pengajuan penjemputan ambulans gawat darurat."
-              />
+              <EmergencyRequestPage />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -137,10 +143,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['PATIENT']}>
-              <RouteNoticePage
-                title="Pelacakan Ambulans"
-                description="Pemantauan lokasi armada ambulans secara langsung."
-              />
+              <AmbulanceTrackingRouteView />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -150,10 +153,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['DISPATCHER', 'ADMIN']}>
-              <RouteNoticePage
-                title="Radar Armada Ambulans"
-                description="Pemantauan posisi seluruh unit ambulans aktif."
-              />
+              <DispatcherRadarConsole />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -163,10 +163,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['AMBULANCE_DRIVER']}>
-              <RouteNoticePage
-                title="Konsol Pengemudi Ambulans"
-                description="Pengelolaan penjemputan dan telemetri GPS armada."
-              />
+              <DriverCompanionConsole />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -176,10 +173,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['ADMIN']}>
-              <RouteNoticePage
-                title="Konsol Administrasi Platform"
-                description="Ringkasan metrik operasional dan kontrol admin."
-              />
+              <OperationsMetricsDashboard />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -189,10 +183,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['ADMIN']}>
-              <RouteNoticePage
-                title="Verifikasi Tenaga Medis"
-                description="Peninjauan dokumen STR dan SIP mitra medis."
-              />
+              <ProviderApprovalTable />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -202,10 +193,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['ADMIN']}>
-              <RouteNoticePage
-                title="Manajemen Katalog Layanan"
-                description="Pengelolaan tarif dan daftar tindakan home care."
-              />
+              <CatalogManagementView />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -215,10 +203,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['ADMIN']}>
-              <RouteNoticePage
-                title="Manajemen Armada Ambulans"
-                description="Pengelolaan unit kendaraan dan pengemudi ambulans."
-              />
+              <FleetManagementView />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -228,10 +213,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['ADMIN']}>
-              <RouteNoticePage
-                title="Ledger Finansial & Refund"
-                description="Audit mutasi saldo dan pemrosesan refund manual."
-              />
+              <FinancialAuditLedger />
             </RoleGuard>
           </ProtectedRoute>
         ),

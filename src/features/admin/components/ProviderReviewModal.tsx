@@ -1,0 +1,159 @@
+import { useState } from 'react';
+import { CheckCircle2, ExternalLink, XCircle } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Textarea } from '@/components/ui/Textarea';
+import type { AdminProviderItem } from '../types';
+
+interface ProviderReviewModalProps {
+  provider: AdminProviderItem | null;
+  isSubmitting: boolean;
+  onClose: () => void;
+  onVerify: (
+    providerId: string,
+    status: 'VERIFIED' | 'REJECTED',
+    reason?: string
+  ) => void;
+}
+
+function isImageUrl(url: string): boolean {
+  return /\.(png|jpe?g|webp)$/i.test(url);
+}
+
+export function ProviderReviewModal({
+  provider,
+  isSubmitting,
+  onClose,
+  onVerify,
+}: ProviderReviewModalProps) {
+  const [rejectionReason, setRejectionReason] = useState('');
+
+  if (!provider) return null;
+
+  return (
+    <Modal
+      isOpen={Boolean(provider)}
+      onClose={onClose}
+      title={`Verifikasi Kredensial: ${provider.full_name}`}
+      description={`${provider.role} (${provider.specialization})`}
+      maxWidth="xl"
+      footer={
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          Tutup
+        </Button>
+      }
+    >
+      <div className="space-y-4 text-xs">
+        <div className="grid grid-cols-2 gap-3 p-3 rounded-control bg-surface-bg border border-surface-border">
+          <div>
+            <span className="text-text-muted block">Nomor STR</span>
+            <span className="font-mono font-bold">{provider.str_number}</span>
+          </div>
+          <div>
+            <span className="text-text-muted block">Nomor SIP</span>
+            <span className="font-mono font-bold">{provider.sip_number || '-'}</span>
+          </div>
+          <div>
+            <span className="text-text-muted block">Email</span>
+            <span>{provider.email}</span>
+          </div>
+          <div>
+            <span className="text-text-muted block">Status Saat Ini</span>
+            <StatusBadge status={provider.verification_status} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="p-3 rounded-control border border-surface-border space-y-2">
+            <span className="font-semibold block">Dokumen STR</span>
+            {provider.str_document_url ? (
+              <>
+                {isImageUrl(provider.str_document_url) && (
+                  <img
+                    src={provider.str_document_url}
+                    alt={`Dokumen STR ${provider.full_name}`}
+                    className="max-h-32 w-full object-contain rounded bg-surface-bg"
+                  />
+                )}
+                <a
+                  href={provider.str_document_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-primary-600 hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Buka Berkas STR
+                </a>
+              </>
+            ) : (
+              <span className="text-text-muted">Belum diunggah</span>
+            )}
+          </div>
+
+          <div className="p-3 rounded-control border border-surface-border space-y-2">
+            <span className="font-semibold block">Dokumen SIP</span>
+            {provider.sip_document_url ? (
+              <>
+                {isImageUrl(provider.sip_document_url) && (
+                  <img
+                    src={provider.sip_document_url}
+                    alt={`Dokumen SIP ${provider.full_name}`}
+                    className="max-h-32 w-full object-contain rounded bg-surface-bg"
+                  />
+                )}
+                <a
+                  href={provider.sip_document_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-primary-600 hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Buka Berkas SIP
+                </a>
+              </>
+            ) : (
+              <span className="text-text-muted">Belum diunggah</span>
+            )}
+          </div>
+        </div>
+
+        <Textarea
+          id="provider-reject-reason"
+          label="Alasan Penolakan (Jika Ditolak)"
+          placeholder="Contoh: Foto STR buram atau masa berlaku habis"
+          value={rejectionReason}
+          onChange={(e) => setRejectionReason(e.target.value)}
+          rows={2}
+        />
+
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            isLoading={isSubmitting}
+            onClick={() =>
+              onVerify(
+                provider.id,
+                'REJECTED',
+                rejectionReason.trim() || 'Dokumen kredensial belum sesuai ketentuan.'
+              )
+            }
+            leftIcon={<XCircle className="w-4 h-4" />}
+          >
+            Tolak Verifikasi
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            isLoading={isSubmitting}
+            onClick={() => onVerify(provider.id, 'VERIFIED')}
+            leftIcon={<CheckCircle2 className="w-4 h-4" />}
+          >
+            Setujui & Verifikasi
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

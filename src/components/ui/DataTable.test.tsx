@@ -70,4 +70,22 @@ describe('DataTable Component', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
     expect(onPrev).toHaveBeenCalledTimes(1);
   });
+
+  it('renders numbered pagination controls and invokes onPageChange', async () => {
+    const onPageChange = vi.fn();
+    render(
+      <DataTable
+        data={testData}
+        columns={testColumns}
+        totalItems={30}
+        currentPage={2}
+        pageSize={10}
+        onPageChange={onPageChange}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: /sebelumnya/i }));
+    await userEvent.click(screen.getByRole('button', { name: /berikutnya/i }));
+    expect(onPageChange).toHaveBeenCalledWith(1);
+    expect(onPageChange).toHaveBeenCalledWith(3);
+  });
 });

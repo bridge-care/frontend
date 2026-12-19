@@ -1,0 +1,188 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { uploadMedicalDocument } from '@/features/auth/api';
+import { ApiError } from '@/lib/apiClient';
+import { getDoctorSchedules } from '../api';
+import { ConsultationChatPanel } from './ConsultationChatPanel';
+import { DoctorBookingCard } from './DoctorBookingCard';
+import { MedicineRowList } from './MedicineRowList';
+import { ScheduleEditor } from './ScheduleEditor';
+
+vi.mock('@/features/auth/api', () => ({
+  uploadMedicalDocument: vi.fn(),
+}));
+
+vi.mock('../api', () => ({
+  getDoctorSchedules: vi.fn(),
+}));
+
+describe('Consultation sub-components', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('mengelola tambah, ubah, hapus, dan simpan jadwal pada ScheduleEditor', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+
+    render(
+      <ScheduleEditor
+        initialRows={[]}
+        onSave={onSave}
+        isSaving={false}
+        error={
+          new ApiError({ statusCode: 422, message: 'Jam bentrok', requestId: 'req-s1' })
+        }
+      />
+    );
+
+    expect(screen.getByText('Jam bentrok')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Hari'), '3');
+    await user.click(screen.getByRole('checkbox', { name: /Aktif/i }));
+    const quotaInput = screen.getByLabelText('Kuota');
+    await user.clear(quotaInput);
+    await user.type(quotaInput, '8');
+
+    await user.click(screen.getByRole('button', { name: /Tambah Sesi Jadwal/i }));
+    expect(screen.getAllByLabelText('Hari')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Hapus jadwal 2' }));
+    expect(screen.getAllByLabelText('Hari')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: /Simpan Jadwal Praktik/i }));
+    expect(onSave).toHaveBeenCalledWith([
+      expect.objectContaining({ day_of_week: 3, is_active: false }),
+    ]);
+  });
+
+  it('mengirim pesan teks dan lampiran serta menangani galat unggah pada ConsultationChatPanel', async () => {
+    const user = userEvent.setup();
+    const onSendMessage = vi.fn();
+    vi.mocked(uploadMedicalDocument)
+      .mockResolvedValueOnce({
+        id: 'doc-lab-1',
+        url: '/uploads/lab.png',
+        filename: 'lab.png',
+        mime_type: 'image/png',
+        size_bytes: 100,
+      })
+      .mockRejectedValueOnce(
+        new ApiError({ statusCode: 413, message: 'Berkas terlalu besar' })
+      );
+
+    render(
+      <ConsultationChatPanel
+        messages={[
+          {
+            id: 'm-1',
+            consultation_id: 'c-1',
+            sender_id: 'u-1',
+            message_type: 'IMAGE',
+            content: 'foto.png',
+            payload: { file_url: '/uploads/foto.png' },
+            sent_at: '2026-12-01T10:00:00Z',
+          },
+          {
+            id: 'm-2',
+            consultation_id: 'c-1',
+            sender_id: 'u-2',
+            message_type: 'DOCUMENT',
+            content: 'hasil.pdf',
+            payload: { file_url: '/uploads/hasil.pdf' },
+            sent_at: '2026-12-01T10:01:00Z',
+          },
+        ]}
+        currentUserId="u-1"
+        isSessionEnded={false}
+        onSendMessage={onSendMessage}
+      />
+    );
+
+    const input = screen.getByLabelText('Tulis pesan klinis');
+    await user.type(input, 'Halo Dokter{Enter}');
+    expect(onSendMessage).toHaveBeenCalledWith({
+      content: 'Halo Dokter',
+      message_type: 'TEXT',
+    });
+
+    const fileInput = screen.getByLabelText('Unggah lampiran obrolan');
+    const imgFile = new File(['x'], 'lab.png', { type: 'image/png' });
+    await user.upload(fileInput, imgFile);
+    await waitFor(() => {
+      expect(onSendMessage).toHaveBeenCalledWith({
+        content: 'lab.png',
+        message_type: 'IMAGE',
+        file_url: '/uploads/lab.png',
+      });
+    });
+
+    const pdfFile = new File(['x'], 'big.pdf', { type: 'application/pdf' });
+    await user.upload(fileInput, pdfFile);
+    expect(await screen.findByText('Berkas terlalu besar')).toBeInTheDocument();
+  });
+
+  it('memuat jadwal praktik pada DoctorBookingCard dan mengubah baris MedicineRowList', async () => {
+    const user = userEvent.setup();
+    const onStartConsultation = vi.fn();
+    vi.mocked(getDoctorSchedules).mockResolvedValue([
+      {
+        id: 'sch-1',
+        doctor_id: 'doc-1',
+        day_of_week: 1,
+        start_time: '09:00:00',
+        end_time: '12:00:00',
+        max_quota: 5,
+        booked_count: 1,
+        remaining_quota: 4,
+        is_active: true,
+      },
+    ]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <DoctorBookingCard
+          doctor={{
+            provider_id: 'doc-1',
+            full_name: 'Dr. Handoko',
+            role: 'DOCTOR',
+            specialization: 'Penyakit Dalam',
+            str_number: 'STR-1',
+            hourly_rate: 150000,
+            rating: 4.9,
+            total_reviews: 20,
+            is_verified: true,
+          }}
+          isSubmitting={false}
+          onStartConsultation={onStartConsultation}
+        />
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: /Lihat Jadwal & Kuota/i }));
+    expect(await screen.findByText(/Sisa kuota: 4\/5/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Konsultasi$/i }));
+    expect(onStartConsultation).toHaveBeenCalledWith('doc-1', null);
+
+    const onAdd = vi.fn();
+    const onRemove = vi.fn();
+    const onChange = vi.fn();
+    render(
+      <MedicineRowList
+        medicines={[
+          { name: 'Paracetamol', dosage: '3x1', quantity: 10 },
+          { name: 'Vitamin C', dosage: '1x1', quantity: 5 },
+        ]}
+        onAdd={onAdd}
+        onRemove={onRemove}
+        onChange={onChange}
+      />
+    );
+    await user.type(screen.getByLabelText('Jumlah obat 1'), '2');
+    await user.click(screen.getByRole('button', { name: 'Hapus obat 2' }));
+    expect(onChange).toHaveBeenCalled();
+    expect(onRemove).toHaveBeenCalledWith(1);
+  });
+});

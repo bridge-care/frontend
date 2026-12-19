@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AmbulanceTrackingPage } from '@/features/ambulance/AmbulanceTrackingPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPatientPage } from '@/features/auth/RegisterPatientPage';
 import { RegisterProviderPage } from '@/features/auth/RegisterProviderPage';
@@ -159,4 +160,9 @@ export function PrescriptionRouteView() {
       onCancel={() => navigate('/consultation')}
     />
   );
+}
+
+export function AmbulanceTrackingRouteView() {
+  const { id = '' } = useParams();
+  return <AmbulanceTrackingPage requestId={id} />;
 }

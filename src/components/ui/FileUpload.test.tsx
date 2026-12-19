@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FileUpload } from './FileUpload';
@@ -70,5 +70,22 @@ describe('FileUpload Component', () => {
     await userEvent.click(screen.getByRole('button', { name: /hapus berkas/i }));
     expect(onClear).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('sip.png')).not.toBeInTheDocument();
+  });
+
+  it('handles drag over, leave, drop, and keyboard activation', async () => {
+    const onFileSelect = vi.fn();
+    render(
+      <FileUpload label="Drop STR" autoUpload={false} onFileSelect={onFileSelect} />
+    );
+    const dropzone = screen.getByRole('button', { name: 'Drop STR' });
+    fireEvent.dragOver(dropzone);
+    fireEvent.dragLeave(dropzone);
+    fireEvent.keyDown(dropzone, { key: 'Enter' });
+
+    const droppedFile = new File(['img'], 'drop.png', { type: 'image/png' });
+    fireEvent.drop(dropzone, { dataTransfer: { files: [droppedFile] } });
+    await waitFor(() => {
+      expect(onFileSelect).toHaveBeenCalledWith(droppedFile);
+    });
   });
 });
