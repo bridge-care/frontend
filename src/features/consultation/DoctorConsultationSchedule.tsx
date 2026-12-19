@@ -46,44 +46,26 @@ export function DoctorConsultationSchedule({
     ConsultationDetail[]
   >({
     queryKey: ['myConsultations'],
-    queryFn: async () => {
-      const res = await apiClient.get('/api/v1/consultations');
-      return res.data?.data || [];
-    },
+    queryFn: () => apiClient.get<ConsultationDetail[]>('/api/v1/consultations'),
   });
 
   const { data: doctors = [], isLoading: isLoadingDoctors } = useQuery<DoctorItem[]>({
     queryKey: ['consultationDoctors'],
     queryFn: async () => {
-      const res = await apiClient.get('/api/v1/providers?role=DOCTOR');
-      return res.data?.data || [
-        {
-          id: 'b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22',
-          name: 'dr. Handoko, Sp.PD',
-          specialization: 'Dokter Spesialis Penyakit Dalam',
-          isVerified: true,
-          strNumber: 'STR-3171-8899-2024',
-          price: 150000,
-        },
-        {
-          id: 'b2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
-          name: 'dr. Sarah Santoso, Sp.A',
-          specialization: 'Dokter Spesialis Anak',
-          isVerified: true,
-          strNumber: 'STR-3171-4455-2023',
-          price: 150000,
-        },
-      ];
+      const result = await apiClient.get<DoctorItem[]>('/api/v1/providers?role=DOCTOR');
+      return result || [];
     },
   });
 
   const createConsultationMutation = useMutation({
-    mutationFn: async (doctorId: string) => {
-      const res = await apiClient.post('/api/v1/consultations', {
+    mutationFn: (doctorId: string) =>
+      apiClient.post<{
+        consultation_id: string;
+        price: number;
+        payment_details?: { order_id: string; snap_token: string };
+      }>('/api/v1/consultations', {
         doctor_id: doctorId,
-      });
-      return res.data.data;
-    },
+      }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['myConsultations'] });
       if (data.payment_details && data.payment_details.snap_token) {
@@ -162,7 +144,8 @@ export function DoctorConsultationSchedule({
               Jadwal & Direktori Dokter Telekonsultasi
             </h2>
             <p className="text-xs text-text-muted">
-              Pilih dokter berlisensi STR terverifikasi dan inisiasi sesi video interaktif secara terproteksi
+              Pilih dokter berlisensi STR terverifikasi dan inisiasi sesi video interaktif
+              secara terproteksi
             </p>
           </div>
         </div>
@@ -227,7 +210,9 @@ export function DoctorConsultationSchedule({
 
                 <div className="pt-5 mt-4 border-t border-surface-border flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] text-text-muted block">Tarif Konsultasi</span>
+                    <span className="text-[10px] text-text-muted block">
+                      Tarif Konsultasi
+                    </span>
                     <span className="text-base font-bold text-text-main">
                       Rp {Number(doc.price || 150000).toLocaleString('id-ID')}
                     </span>
@@ -236,7 +221,9 @@ export function DoctorConsultationSchedule({
                   <Button
                     variant="primary"
                     size="sm"
-                    isLoading={createConsultationMutation.isPending && selectedDoctorId === doc.id}
+                    isLoading={
+                      createConsultationMutation.isPending && selectedDoctorId === doc.id
+                    }
                     onClick={() => handleStartConsultation(doc.id)}
                     rightIcon={<ArrowRight className="w-4 h-4" />}
                   >
@@ -289,7 +276,7 @@ export function DoctorConsultationSchedule({
                     <td className="p-3 text-right">
                       {c.status === 'PAID_WAITING_DOCTOR' || c.status === 'ACTIVE' ? (
                         <Button
-                          size="xs"
+                          size="sm"
                           variant="primary"
                           onClick={() => onJoinRoom(c.id)}
                         >

@@ -5,12 +5,17 @@ import { apiClient, ApiError } from '@/lib/apiClient';
 import { UserPlus } from 'lucide-react';
 
 interface RegisterPageProps {
+  initialRoleType?: 'PATIENT' | 'PROVIDER';
   onSuccess?: () => void;
   onSwitchToLogin?: () => void;
 }
 
-export function RegisterPage({ onSuccess, onSwitchToLogin }: RegisterPageProps) {
-  const [roleType, setRoleType] = useState<'PATIENT' | 'PROVIDER'>('PATIENT');
+export function RegisterPage({
+  initialRoleType = 'PATIENT',
+  onSuccess,
+  onSwitchToLogin,
+}: RegisterPageProps) {
+  const [roleType, setRoleType] = useState<'PATIENT' | 'PROVIDER'>(initialRoleType);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -34,32 +39,28 @@ export function RegisterPage({ onSuccess, onSwitchToLogin }: RegisterPageProps) 
 
     try {
       if (roleType === 'PATIENT') {
-        await apiClient('/v1/auth/register/patient', {
-          method: 'POST',
-          body: JSON.stringify({
-            email,
-            password,
-            full_name: fullName,
-            phone_number: phone,
-            gender,
-            date_of_birth: '1995-01-01',
-            address: 'Jakarta, Indonesia',
-          }),
+        await apiClient.post('/v1/auth/register/patient', {
+          email,
+          password,
+          full_name: fullName,
+          phone_number: phone,
+          gender,
+          date_of_birth: '1995-01-01',
+          address_line: 'Jakarta, Indonesia',
         });
       } else {
-        await apiClient('/v1/auth/register/provider', {
-          method: 'POST',
-          body: JSON.stringify({
-            email,
-            password,
-            full_name: fullName,
-            phone_number: phone,
-            gender,
-            specialization,
-            str_number: strNumber,
-            hourly_rate: parseFloat(hourlyRate) || 150000,
-            bio: bio || 'Tenaga kesehatan profesional berlisensi.',
-          }),
+        await apiClient.post('/v1/auth/register/provider', {
+          email,
+          password,
+          full_name: fullName,
+          phone_number: phone,
+          gender,
+          role: 'NURSE',
+          specialization,
+          str_number: strNumber,
+          sip_number: strNumber,
+          hourly_rate: parseFloat(hourlyRate) || 150000,
+          bio: bio || 'Tenaga kesehatan profesional berlisensi.',
         });
       }
 

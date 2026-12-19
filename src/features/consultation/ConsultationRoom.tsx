@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -35,11 +35,11 @@ export function ConsultationRoom({
   onOpenPrescriptionForm,
 }: ConsultationRoomProps) {
   const { user } = useAuthStore();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isUploading, setIsUploading] = useState(false);
-  const [isSessionActive, setIsSessionActive] = useState(false);
-  const [isSessionEnded, setIsSessionEnded] = useState(false);
+  const [wsSessionActive, setWsSessionActive] = useState(false);
+  const [wsSessionEnded, setWsSessionEnded] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const [warningMessage, setWarningMessage] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(1800);
@@ -51,49 +51,33 @@ export function ConsultationRoom({
 
   const { data: consultation } = useQuery<ConsultationDetail>({
     queryKey: ['consultation', consultationId],
-    queryFn: async () => {
-      const res = await apiClient.get(`/api/v1/consultations/${consultationId}`);
-      return res.data.data;
-    },
+    queryFn: () =>
+      apiClient.get<ConsultationDetail>(`/api/v1/consultations/${consultationId}`),
   });
 
   const { data: initialMessages = [] } = useQuery<ChatMessage[]>({
     queryKey: ['consultationMessages', consultationId],
     queryFn: async () => {
-      const res = await apiClient.get(`/api/v1/consultations/${consultationId}/messages`);
-      return res.data.data || [];
+      const data = await apiClient.get<ChatMessage[]>(
+        `/api/v1/consultations/${consultationId}/messages`
+      );
+      return data || [];
     },
   });
 
-  useEffect(() => {
-    if (initialMessages.length > 0) {
-      setMessages(initialMessages);
-    }
-  }, [initialMessages]);
+  const messages = useMemo(() => {
+    const known = new Set(initialMessages.map((m) => m.id));
+    return [...initialMessages, ...liveMessages.filter((m) => !known.has(m.id))];
+  }, [initialMessages, liveMessages]);
 
-  useEffect(() => {
-    if (consultation) {
-      if (consultation.status === 'ACTIVE') {
-        setIsSessionActive(true);
-        if (consultation.actualStartedAt) {
-          const started = new Date(consultation.actualStartedAt).getTime();
-          const now = Date.now();
-          const elapsed = Math.floor((now - started) / 1000);
-          const remain = Math.max(0, 1800 - elapsed);
-          setRemainingSeconds(remain);
-          if (remain <= 60 && remain > 0) {
-            setShowWarning(true);
-            setWarningMessage('Sesi telekonsultasi akan berakhir dalam 60 detik.');
-          }
-        }
-      } else if (
-        consultation.status === 'CONSULTATION_ENDED' ||
-        consultation.status === 'SUMMARY_FILED'
-      ) {
-        setIsSessionEnded(true);
-      }
-    }
-  }, [consultation]);
+  const isSessionEnded =
+    wsSessionEnded ||
+    consultation?.status === 'CONSULTATION_ENDED' ||
+    consultation?.status === 'SUMMARY_FILED' ||
+    remainingSeconds === 0;
+
+  const isSessionActive =
+    !isSessionEnded && (wsSessionActive || consultation?.status === 'ACTIVE');
 
   useEffect(() => {
     if (!isSessionActive || isSessionEnded) return;
@@ -102,7 +86,7 @@ export function ConsultationRoom({
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          setIsSessionEnded(true);
+          setWsSessionEnded(true);
           return 0;
         }
         if (prev === 61) {
@@ -117,29 +101,34 @@ export function ConsultationRoom({
   }, [isSessionActive, isSessionEnded]);
 
   const handleMessageReceived = (msg: ChatMessage) => {
-    setMessages((prev) => [...prev, msg]);
+    setLiveMessages((prev) => [...prev, msg]);
     setTimeout(() => {
       chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, 100);
   };
 
-  const handleSessionEngaged = (data: { started_at: string; max_duration_seconds: number }) => {
-    setIsSessionActive(true);
+  const handleSessionEngaged = (data: {
+    started_at: string;
+    max_duration_seconds: number;
+  }) => {
+    setWsSessionActive(true);
     setRemainingSeconds(data.max_duration_seconds || 1800);
-    webrtc.initiateOffer();
+    void webrtc.initiateOffer();
   };
 
   const handleSessionWarning = (data: { remaining_seconds: number; message: string }) => {
     setShowWarning(true);
-    setWarningMessage(data.message || 'Sesi telekonsultasi akan berakhir dalam 60 detik.');
+    setWarningMessage(
+      data.message || 'Sesi telekonsultasi akan berakhir dalam 60 detik.'
+    );
     if (data.remaining_seconds) {
       setRemainingSeconds(data.remaining_seconds);
     }
   };
 
   const handleSessionTerminated = () => {
-    setIsSessionActive(false);
-    setIsSessionEnded(true);
+    setWsSessionActive(false);
+    setWsSessionEnded(true);
   };
 
   const socket = useConsultationSocket({
@@ -189,10 +178,11 @@ export function ConsultationRoom({
     formData.append('file', file);
 
     try {
-      const res = await apiClient.post('/api/v1/storage/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const fileUrl = res.data?.data?.url;
+      const uploaded = await apiClient.post<{ url: string }>(
+        '/api/v1/uploads/documents',
+        formData
+      );
+      const fileUrl = uploaded.url;
       const isImg = file.type.startsWith('image/');
       socket.sendEvent('SEND_MESSAGE', {
         content: file.name,
@@ -254,7 +244,7 @@ export function ConsultationRoom({
 
           <Button
             size="sm"
-            variant="destructive"
+            variant="danger"
             onClick={onLeaveRoom}
             leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
           >
@@ -401,9 +391,7 @@ export function ConsultationRoom({
                 return (
                   <div
                     key={m.id}
-                    className={`flex flex-col ${
-                      isMine ? 'items-end' : 'items-start'
-                    }`}
+                    className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                   >
                     <div
                       className={`max-w-[85%] rounded-control p-3 text-xs shadow-2xs ${

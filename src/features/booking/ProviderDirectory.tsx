@@ -30,13 +30,14 @@ export function ProviderDirectory({
     : '/v1/providers';
 
   const {
-    data: providers,
+    data: providersPage,
     isLoading,
     isError,
   } = useQuery({
     queryKey: ['providers', specializationFilter],
-    queryFn: () => apiClient<ProviderItem[]>(endpoint),
+    queryFn: () => apiClient.getPaginated<ProviderItem>(endpoint),
   });
+  const providers = providersPage?.data ?? [];
 
   if (isLoading) {
     return (

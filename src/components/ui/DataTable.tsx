@@ -1,7 +1,14 @@
-import React from 'react';
-import { Skeleton } from './Skeleton';
+import React, { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import {
+  DataTablePagination,
+  sortTableRows,
+  type CursorPaginationConfig,
+} from './DataTablePagination';
 import { EmptyState } from './EmptyState';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Skeleton } from './Skeleton';
+
+export type { CursorPaginationConfig };
 
 export interface ColumnDef<T> {
   header: string;
@@ -9,6 +16,8 @@ export interface ColumnDef<T> {
   cell?: (item: T) => React.ReactNode;
   align?: 'left' | 'center' | 'right';
   width?: string;
+  sortable?: boolean;
+  sortValue?: (item: T) => string | number;
 }
 
 export interface DataTableProps<T> {
@@ -19,8 +28,16 @@ export interface DataTableProps<T> {
   currentPage?: number;
   pageSize?: number;
   onPageChange?: (page: number) => void;
+  cursorPagination?: CursorPaginationConfig;
   emptyMessage?: string;
   onRowClick?: (item: T) => void;
+  ariaLabel?: string;
+}
+
+function getAlignmentClass(align?: 'left' | 'center' | 'right'): string {
+  if (align === 'center') return 'text-center';
+  if (align === 'right') return 'text-right';
+  return 'text-left';
 }
 
 export function DataTable<T extends { id?: string | number }>({
@@ -31,10 +48,37 @@ export function DataTable<T extends { id?: string | number }>({
   currentPage = 1,
   pageSize = 10,
   onPageChange,
+  cursorPagination,
   emptyMessage = 'Tidak ada data ditemukan',
   onRowClick,
+  ariaLabel = 'Tabel data',
 }: DataTableProps<T>) {
-  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  const [sortState, setSortState] = useState<{
+    columnIndex: number;
+    direction: 'asc' | 'desc';
+  } | null>(null);
+
+  const sortedData = useMemo(
+    () =>
+      sortTableRows(
+        data,
+        sortState ? columns[sortState.columnIndex] : undefined,
+        sortState?.direction
+      ),
+    [columns, data, sortState]
+  );
+
+  const toggleSort = (columnIndex: number) => {
+    setSortState((prev) => {
+      if (!prev || prev.columnIndex !== columnIndex) {
+        return { columnIndex, direction: 'asc' };
+      }
+      if (prev.direction === 'asc') {
+        return { columnIndex, direction: 'desc' };
+      }
+      return null;
+    });
+  };
 
   if (isLoading) {
     return (
@@ -58,48 +102,71 @@ export function DataTable<T extends { id?: string | number }>({
   return (
     <div className="w-full bg-surface-card rounded-container border border-surface-border overflow-hidden shadow-sm flex flex-col">
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full text-left border-collapse" aria-label={ariaLabel}>
           <thead>
             <tr className="bg-surface-muted border-b border-surface-border h-11">
-              {columns.map((col, idx) => (
-                <th
-                  key={idx}
-                  style={{ width: col.width }}
-                  className={`px-4 text-xs font-semibold text-slate-600 ${
-                    col.align === 'center'
-                      ? 'text-center'
-                      : col.align === 'right'
-                        ? 'text-right'
-                        : 'text-left'
-                  }`}
-                >
-                  {col.header}
-                </th>
-              ))}
+              {columns.map((col, idx) => {
+                const isSortable = Boolean(
+                  col.sortable && (col.accessorKey || col.sortValue)
+                );
+                const isActive = sortState?.columnIndex === idx;
+                const ariaSort = isSortable
+                  ? isActive
+                    ? sortState?.direction === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                  : undefined;
+                return (
+                  <th
+                    key={idx}
+                    scope="col"
+                    aria-sort={ariaSort}
+                    style={{ width: col.width }}
+                    className={`px-4 text-xs font-semibold text-text-main ${getAlignmentClass(col.align)}`}
+                  >
+                    {isSortable ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(idx)}
+                        aria-label={`Urutkan berdasarkan ${col.header}`}
+                        className="inline-flex items-center gap-1.5 hover:text-primary-600 focus:outline-none focus:underline"
+                      >
+                        <span>{col.header}</span>
+                        {isActive ? (
+                          sortState?.direction === 'asc' ? (
+                            <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                          )
+                        ) : (
+                          <ArrowUpDown
+                            className="w-3.5 h-3.5 text-text-muted"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    ) : (
+                      col.header
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {data.map((item, rowIdx) => (
+            {sortedData.map((item, rowIdx) => (
               <tr
                 key={item.id ?? rowIdx}
                 onClick={() => onRowClick && onRowClick(item)}
                 className={`h-[52px] border-b border-surface-border text-sm text-text-main transition-colors ${
                   onRowClick
                     ? 'cursor-pointer hover:bg-surface-bg'
-                    : 'hover:bg-slate-50/50'
+                    : 'hover:bg-surface-bg/60'
                 }`}
               >
                 {columns.map((col, colIdx) => (
-                  <td
-                    key={colIdx}
-                    className={`px-4 ${
-                      col.align === 'center'
-                        ? 'text-center'
-                        : col.align === 'right'
-                          ? 'text-right'
-                          : 'text-left'
-                    }`}
-                  >
+                  <td key={colIdx} className={`px-4 ${getAlignmentClass(col.align)}`}>
                     {col.cell
                       ? col.cell(item)
                       : col.accessorKey
@@ -113,31 +180,13 @@ export function DataTable<T extends { id?: string | number }>({
         </table>
       </div>
 
-      {totalItems > pageSize && onPageChange && (
-        <div className="h-12 px-4 border-t border-surface-border bg-surface-bg flex items-center justify-between text-xs text-text-muted">
-          <span>
-            Halaman {currentPage} dari {totalPages} ({totalItems} total)
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              disabled={currentPage <= 1}
-              onClick={() => onPageChange(currentPage - 1)}
-              className="p-1 rounded border border-surface-border bg-surface-card disabled:opacity-40"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              disabled={currentPage >= totalPages}
-              onClick={() => onPageChange(currentPage + 1)}
-              className="p-1 rounded border border-surface-border bg-surface-card disabled:opacity-40"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <DataTablePagination
+        totalItems={totalItems}
+        currentPage={currentPage}
+        pageSize={pageSize}
+        onPageChange={onPageChange}
+        cursorPagination={cursorPagination}
+      />
     </div>
   );
 }

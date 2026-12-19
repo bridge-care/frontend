@@ -29,9 +29,11 @@ export function useWebRTC({
     let isMounted = true;
     async function fetchICEServers() {
       try {
-        const res = await apiClient.get('/api/v1/consultations/ice-servers');
-        if (res.data?.data && Array.isArray(res.data.data) && isMounted) {
-          const formatted: RTCIceServer[] = res.data.data.map((s: ICEServerConfig) => ({
+        const servers = await apiClient.get<ICEServerConfig[]>(
+          '/api/v1/consultations/ice-servers'
+        );
+        if (Array.isArray(servers) && isMounted) {
+          const formatted: RTCIceServer[] = servers.map((s) => ({
             urls: s.urls,
             username: s.username,
             credential: s.credential,
@@ -44,7 +46,7 @@ export function useWebRTC({
         console.error(e);
       }
     }
-    fetchICEServers();
+    void fetchICEServers();
     return () => {
       isMounted = false;
     };
@@ -205,10 +207,17 @@ export function useWebRTC({
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     if (enabled) {
-      initLocalMedia();
+      void Promise.resolve().then(() => {
+        if (!cancelled) {
+          return initLocalMedia();
+        }
+        return null;
+      });
     }
     return () => {
+      cancelled = true;
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((track) => track.stop());
       }

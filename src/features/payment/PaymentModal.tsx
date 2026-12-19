@@ -36,17 +36,14 @@ export function PaymentModal({
 
     try {
       const grossAmountStr = booking.total_price.toFixed(2);
-      await apiClient('/v1/payments/midtrans-webhook', {
-        method: 'POST',
-        body: JSON.stringify({
-          order_id,
-          status_code: transactionStatus === 'settlement' ? '200' : '407',
-          gross_amount: grossAmountStr,
-          currency: 'IDR',
-          payment_type: 'qris',
-          transaction_status: transactionStatus,
-          signature_key: 'local-dev-bypass',
-        }),
+      await apiClient.post('/v1/payments/midtrans-webhook', {
+        order_id,
+        status_code: transactionStatus === 'settlement' ? '200' : '407',
+        gross_amount: grossAmountStr,
+        currency: 'IDR',
+        payment_type: 'qris',
+        transaction_status: transactionStatus,
+        signature_key: 'local-dev-bypass',
       });
 
       setSimulationStatus(transactionStatus === 'settlement' ? 'CONFIRMED' : 'EXPIRED');

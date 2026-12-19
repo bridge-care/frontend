@@ -22,17 +22,18 @@ Seluruh komponen visual wajib mengacu secara ketat pada skala token global di ba
 | `color-surface-bg` | `#F8FAFC` | Latar kanvas aplikasi global (Slate 50) |
 | `color-surface-card` | `#FFFFFF` | Latar kontainer, panel, modal |
 | `color-surface-border`| `#E2E8F0` | Border standar panel, divider, kartu (Slate 200) |
+| `color-surface-border-strong`| `#CBD5E1` | Border penegasan input dan dropzone (Slate 300) |
 | `color-surface-muted` | `#F1F5F9` | Latar tabel header, input disabled (Slate 100) |
 | `color-text-main` | `#0F172A` | Teks judul, label utama, body copy (Slate 900) |
 | `color-text-muted` | `#64748B` | Subtitle, placeholder, metadata (Slate 500) |
-| `color-status-success`| `#059669` | Sukses, terkonfirmasi, armada tersedia (Emerald 600) |
-| `color-status-warning`| `#D97706` | Pending payment, soft-lock timer (Amber 600) |
-| `color-status-danger` | `#DC2626` | Emergency dispatch, refund required, error (Red 600) |
-| `color-status-info` | `#0284C7` | Active consultation, running state (Sky 600) |
+| `color-success-50`..`900` | `#ECFDF5` - `#064E3B` | Sukses, terkonfirmasi, armada tersedia |
+| `color-warning-50`..`900` | `#FFFBEB` - `#78350F` | Pending payment, soft-lock timer |
+| `color-danger-50`..`900` | `#FEF2F2` - `#7F1D1D` | Emergency dispatch, refund required, error |
+| `color-info-50`..`900` | `#F0F9FF` - `#0C4A6E` | Active consultation, running state |
 
 #### 1.2 Skala Tipografi & Line Height
 
-Font keluarga tunggal: `Inter`, `-apple-system`, `BlinkMacSystemFont`, `sans-serif`.
+Font keluarga tunggal lokal (`@fontsource-variable/inter`): `'Inter Variable'`, `'Inter'`, `-apple-system`, `BlinkMacSystemFont`, `sans-serif`.
 
 | Kategori | Ukuran (`rem` / `px`) | Weight | Line Height | Tracking |
 |---|---|---|---|---|
@@ -51,9 +52,9 @@ Untuk memastikan homogenitas total pada seluruh antarmuka:
   - Ukuran `md` (Default): Tinggi tetap `40px` (`h-10`), padding horizontal `16px` (`px-4`), font `14px` (`text-sm`).
   - Ukuran `lg`: Tinggi tetap `48px` (`h-12`), padding horizontal `20px` (`px-5`), font `16px` (`text-base`).
 - Border Radius Seragam:
-  - Elemen Kontrol Form, Badge, & Tombol: `6px` (`rounded-md`).
-  - Panel Kontainer, Card, & Modal Dialog: `8px` (`rounded-lg`).
-  - Dropdown Menu & Popover: `6px` (`rounded-md`).
+  - Elemen Kontrol Form, Badge, & Tombol: `6px` (`rounded-control`).
+  - Panel Kontainer, Tabel, & Modal Dialog: `8px` (`rounded-container`).
+  - Kartu Konten & Area Unggahan: `10px` (`rounded-card`).
 - Box Shadow Standar:
   - Card & Base Surface: `0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)` (`shadow-sm`).
   - Modal, Dialog, & Popover: `0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)` (`shadow-lg`).
@@ -88,7 +89,7 @@ Aturan visual per varian:
 - `danger`: Background `#DC2626`, text putih, border transparan. Hover `#B91C1C`. Ring fokus `#DC2626`.
 - `ghost`: Background transparan, text `#64748B`, border transparan. Hover `#F1F5F9`. Ring fokus `#64748B`.
 
-#### 2.2 Kontrol Form Seragam (`Input`, `Select`, `Textarea`)
+#### 2.2 Kontrol Form Seragam (`Input`, `Select`, `Textarea`, `DatePicker`)
 
 Seluruh elemen input wajib memiliki tampilan identik: border `#E2E8F0`, latar `#FFFFFF`, teks `#0F172A`, placeholder `#64748B`. State invalid/error selalu mengubah border menjadi `#DC2626` dan memunculkan ring fokus error `#DC2626`.
 
@@ -124,6 +125,8 @@ interface ColumnDef<T> {
   cell?: (item: T) => React.ReactNode;
   align?: 'left' | 'center' | 'right';
   width?: string;
+  sortable?: boolean;
+  sortValue?: (item: T) => string | number;
 }
 
 interface DataTableProps<T> {
@@ -134,8 +137,16 @@ interface DataTableProps<T> {
   currentPage?: number;
   pageSize?: number;
   onPageChange?: (page: number) => void;
+  cursorPagination?: {
+    hasMore: boolean;
+    hasPrev: boolean;
+    isLoading?: boolean;
+    onNext: () => void;
+    onPrev: () => void;
+  };
   emptyMessage?: string;
   onRowClick?: (item: T) => void;
+  ariaLabel?: string;
 }
 ```
 
@@ -148,19 +159,43 @@ Standardisasi visual tabel:
 Komponen badge semantik dinamis yang menerjemahkan status domain backend menjadi tampilan visual yang konsisten secara otomatis.
 
 ```typescript
-type SystemStatus = 
-  | 'PENDING_PAYMENT' 
-  | 'CONFIRMED' 
-  | 'IN_TRANSIT' 
-  | 'IN_SERVICE' 
-  | 'COMPLETED' 
-  | 'CANCELLED' 
-  | 'EXPIRED' 
+type SystemStatus =
+  | 'CREATED'
+  | 'PENDING_PAYMENT'
+  | 'CONFIRMED'
+  | 'IN_TRANSIT'
+  | 'IN_SERVICE'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'EXPIRED'
   | 'REQUIRES_REFUND'
+  | 'REFUNDED'
+  | 'PAID_WAITING_DOCTOR'
+  | 'ACTIVE'
+  | 'CONSULTATION_ENDED'
+  | 'SUMMARY_FILED'
   | 'SEARCHING_FLEET'
   | 'FLEET_ASSIGNED'
+  | 'EN_ROUTE_PICKUP'
+  | 'ON_SCENE'
+  | 'EN_ROUTE_HOSPITAL'
+  | 'ARRIVED_HOSPITAL'
+  | 'NO_FLEET_AVAILABLE'
   | 'AVAILABLE'
-  | 'ASSIGNED';
+  | 'ASSIGNED'
+  | 'DISPATCHED'
+  | 'MAINTENANCE'
+  | 'OFF_DUTY'
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'SETTLEMENT'
+  | 'CAPTURE'
+  | 'DENY'
+  | 'CANCEL'
+  | 'EXPIRE'
+  | 'REFUND'
+  | 'CHARGEBACK';
 
 interface StatusBadgeProps {
   status: SystemStatus;
@@ -168,15 +203,12 @@ interface StatusBadgeProps {
 }
 ```
 
-Pemetaan gaya status visual terpusat:
-- Status Bertipe Peringatan (`PENDING_PAYMENT`, `SEARCHING_FLEET`):
-  Latar `#FEF3C7`, Teks `#92400E`, Border `#FDE68A`.
-- Status Bertipe Sukses / Tersedia (`CONFIRMED`, `COMPLETED`, `AVAILABLE`):
-  Latar `#D1FAE5`, Teks `#065F46`, Border `#A7F3D0`.
-- Status Bertipe Operasi / Berjalan (`IN_TRANSIT`, `IN_SERVICE`, `FLEET_ASSIGNED`, `ASSIGNED`):
-  Latar `#CFFAFE`, Teks `#155E75`, Border `#A5F3FC`.
-- Status Bertipe Kegagalan / Kritis (`REQUIRES_REFUND`, `CANCELLED`, `EXPIRED`):
-  Latar `#FEE2E2`, Teks `#991B1B`, Border `#FECACA`.
+Pemetaan gaya status visual terpusat memakai skala token `warning-*`, `success-*`, `info-*`, `danger-*`, dan `surface-muted`:
+- Status Peringatan (`PENDING`, `PENDING_PAYMENT`, `SEARCHING_FLEET`, `PAID_WAITING_DOCTOR`, `MAINTENANCE`).
+- Status Sukses / Tersedia (`CONFIRMED`, `COMPLETED`, `AVAILABLE`, `VERIFIED`, `SETTLEMENT`, `CAPTURE`, `SUMMARY_FILED`, `ARRIVED_HOSPITAL`).
+- Status Operasi / Berjalan (`IN_TRANSIT`, `IN_SERVICE`, `FLEET_ASSIGNED`, `ASSIGNED`, `DISPATCHED`, `ACTIVE`, `EN_ROUTE_PICKUP`, `ON_SCENE`, `EN_ROUTE_HOSPITAL`).
+- Status Netral (`CREATED`, `CONSULTATION_ENDED`, `OFF_DUTY`, `REFUNDED`, `REFUND`).
+- Status Kegagalan / Kritis (`REQUIRES_REFUND`, `CANCELLED`, `CANCEL`, `EXPIRED`, `EXPIRE`, `NO_FLEET_AVAILABLE`, `REJECTED`, `DENY`, `CHARGEBACK`).
 
 Dimensi badge terstandarisasi: tinggi `24px`, padding horizontal `8px`, radius `6px`, font `12px`, font-weight `500`.
 
