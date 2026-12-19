@@ -101,4 +101,100 @@ describe('DashboardPage Component', () => {
       expect(screen.getByText('4')).toBeInTheDocument();
     });
   });
+
+  it('renders role overview and quick actions for PATIENT, NURSE, DISPATCHER, and DRIVER', async () => {
+    const roles = [
+      { role: 'PATIENT' as const, label: 'Buat Reservasi' },
+      { role: 'NURSE' as const, label: 'Kelola Kunjungan' },
+      { role: 'DISPATCHER' as const, label: 'Buka Radar Armada' },
+      { role: 'AMBULANCE_DRIVER' as const, label: 'Buka Konsol Pengemudi' },
+      { role: 'ADMIN' as const, label: 'Buka Konsol Admin' },
+    ];
+
+    for (const item of roles) {
+      useAuthStore.getState().setSession(
+        {
+          id: `u-${item.role}`,
+          email: `${item.role.toLowerCase()}@bridgecare.id`,
+          full_name: `Pengguna ${item.role}`,
+          role: item.role,
+          is_verified: true,
+        },
+        'tok'
+      );
+      vi.mocked(apiClient.get).mockResolvedValue(
+        item.role === 'ADMIN'
+          ? {
+              active_bookings: 1,
+              active_consultations: 1,
+              active_ambulance_requests: 0,
+              pending_provider_verifications: 1,
+              requires_refund_count: 0,
+              available_fleets: 2,
+              dispatched_fleets: 0,
+              ledger_balance: 100000,
+            }
+          : [{ id: 'f-1', operational_status: 'AVAILABLE' }]
+      );
+      vi.mocked(apiClient.getPaginated).mockResolvedValue({
+        data: [
+          {
+            id: 'row-1',
+            booking_code: 'BK-01',
+            service_address: 'Jl. A',
+            status: 'CONFIRMED',
+            total_price: 150000,
+            request_code: 'AMB-01',
+            pickup_address: 'Jl. B',
+          },
+        ],
+        meta: {
+          page: 1,
+          limit: 10,
+          total_records: 1,
+          total_pages: 1,
+          timestamp: '',
+          request_id: '',
+        },
+      });
+
+      const view = render(
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <MemoryRouter>
+            <DashboardPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+      const actionBtn = await screen.findByRole('button', { name: item.label });
+      actionBtn.click();
+      view.unmount();
+    }
+  });
+
+  it('renders error retry on guest overview when services API fails', async () => {
+    vi.mocked(apiClient.get).mockRejectedValueOnce(new Error('Gagal'));
+    vi.mocked(apiClient.getPaginated).mockResolvedValueOnce({
+      data: [],
+      meta: {
+        page: 1,
+        limit: 6,
+        total_records: 0,
+        total_pages: 1,
+        timestamp: '',
+        request_id: '',
+      },
+    });
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <DashboardPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText('Gagal Memuat Daftar Layanan')).toBeInTheDocument();
+  });
 });

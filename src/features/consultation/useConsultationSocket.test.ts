@@ -125,4 +125,66 @@ describe('useConsultationSocket Hook', () => {
     );
     unmount();
   });
+
+  it('memproses event message, signal, engage, warning, termination, sendEvent, dan JSON rusak', async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ ticket: 't-ev' } as never);
+    const onMessageReceived = vi.fn();
+    const onSignalReceived = vi.fn();
+    const onSessionEngaged = vi.fn();
+    const onSessionWarning = vi.fn();
+    const onSessionTerminated = vi.fn();
+
+    const { result, unmount } = renderHook(() =>
+      useConsultationSocket({
+        consultationId: 'c-ev',
+        onMessageReceived,
+        onSignalReceived,
+        onSessionEngaged,
+        onSessionWarning,
+        onSessionTerminated,
+      })
+    );
+
+    await waitFor(() => {
+      expect(result.current.isConnected).toBe(true);
+    });
+
+    const sock = socketInstances[0];
+    act(() => {
+      sock.onmessage?.({
+        data: JSON.stringify({ event: 'SEND_MESSAGE', data: { id: 'm1' } }),
+      });
+      sock.onmessage?.({
+        data: JSON.stringify({ event: 'WEBRTC_SIGNAL', data: { type: 'offer' } }),
+      });
+      sock.onmessage?.({
+        data: JSON.stringify({
+          event: 'SESSION_ENGAGED',
+          data: { consultation_id: 'c-ev', max_duration_seconds: 1800 },
+        }),
+      });
+      sock.onmessage?.({
+        data: JSON.stringify({
+          event: 'SESSION_WARNING',
+          data: { remaining_seconds: 60 },
+        }),
+      });
+      sock.onmessage?.({
+        data: JSON.stringify({ event: 'SESSION_TERMINATED', data: { reason: 'done' } }),
+      });
+      sock.onmessage?.({ data: '{invalid-json' });
+      sock.onerror?.();
+      result.current.sendEvent('SEND_MESSAGE', { content: 'hi' });
+    });
+
+    expect(onMessageReceived).toHaveBeenCalledTimes(1);
+    expect(onSignalReceived).toHaveBeenCalledTimes(1);
+    expect(onSessionEngaged).toHaveBeenCalledTimes(1);
+    expect(onSessionWarning).toHaveBeenCalledTimes(1);
+    expect(onSessionTerminated).toHaveBeenCalledTimes(1);
+    expect(sock.send).toHaveBeenCalledWith(
+      JSON.stringify({ event: 'SEND_MESSAGE', data: { content: 'hi' } })
+    );
+    unmount();
+  });
 });

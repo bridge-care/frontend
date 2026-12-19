@@ -8,7 +8,8 @@ Dokumen ini mendefinisikan pembagian tanggung jawab pengelolaan data antara Serv
 Seluruh data yang berasal dari REST API dikelola melalui kueri dan mutasi TanStack Query:
 - **Katalog Layanan & Direktori Tenaga Kesehatan:** Daftar layanan medis, dokter, perawat, dan fisioterapis (`staleTime: 5 menit`).
 - **Riwayat Transaksi & Detail Pesanan:** Data status pembayaran, status panggilan ambulans, dan daftar reservasi home care.
-- **Pesan Chat Telekonsultasi & Metrik Admin:** Riwayat percakapan sebelum sinkronisasi WebSocket, ledger finansial, dan metrik operasional.
+- **Pesan Chat Telekonsultasi, Telemetri Ambulans & Metrik Admin:** Riwayat percakapan sebelum sinkronisasi WebSocket, daftar armada dan permintaan ambulans, ledger finansial, log audit kursor, serta metrik operasional.
+- **Peta Waktu Nyata Ambulans (`useAmbulanceSocket`):** Posisi armada terbaru, status perjalanan, dan informasi tagihan pasca-layanan diterima melalui WebSocket `/ws/ambulance?ticket=...` (tiket sekali pakai 30 detik) dan menyegarkan kueri terkait lewat `queryClient.invalidateQueries`.
 - **Kebijakan Cache & Retry Terkendali:**
   - `staleTime`: 300.000 ms (5 menit)
   - `gcTime`: 1.800.000 ms (30 menit)

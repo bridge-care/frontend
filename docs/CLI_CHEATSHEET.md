@@ -27,13 +27,15 @@ bun run test
 ```
 
 ### B. Menjalankan Pengujian Disertai Analisis Cakupan Kode
+Ambang batas cakupan V8 terkunci pada `lines: 80`, `statements: 80`, `functions: 80`, dan `branches: 75`:
 ```bash
 bun run test:coverage
 ```
 
 ### C. Menjalankan Pengujian Antarmuka End-to-End (Playwright)
+Pastikan layanan backend lokal aktif pada `VITE_PROXY_TARGET` (bawaan `http://127.0.0.1:28480`). Playwright memakai `PLAYWRIGHT_BASE_URL` (bawaan dari `VITE_DEV_HOST` dan `VITE_DEV_PORT`, yaitu `http://127.0.0.1:28481`):
 ```bash
-bunx playwright test
+bun run test:e2e
 ```
 
 ### D. Pembangkitan & Pemeriksaan Tipe OpenAPI

@@ -21,13 +21,13 @@ src/
 │   ├── EmptyState.tsx, ErrorState.tsx, ErrorBoundary.tsx, Skeleton.tsx
 │   └── FileUpload.tsx, useFileUpload.ts
 ├── features/
-│   ├── auth/
-│   ├── booking/
-│   ├── payment/
-│   ├── consultation/
-│   ├── ambulance/
-│   ├── admin/
-│   └── dashboard/
+│   ├── auth/         (Login, RegisterPatient/Provider, ProfileMedicalRecord, RoleGuard, ProtectedRoute)
+│   ├── booking/      (ServiceCatalog, ProviderDirectory, SlotBookingWizard, ProviderOrderConsole, MedicalActionSummaryForm)
+│   ├── payment/      (PaymentModal, PaymentStatusIndicator, snapLoader, BillingHistoryPage)
+│   ├── consultation/ (DoctorConsultationSchedule, DoctorScheduleManager, ConsultationRoom, ConsultationSummaryView, MedicalPrescriptionForm)
+│   ├── ambulance/    (EmergencyRequestPage, AmbulanceTrackingPage, DispatcherRadarConsole, DriverCompanionConsole, AmbulanceMap, useAmbulanceSocket)
+│   ├── admin/        (OperationsMetricsDashboard, ProviderApprovalTable, CatalogManagementView, FleetManagementView, FinancialAuditLedger)
+│   └── dashboard/    (DashboardPage berbasis API nyata)
 ├── lib/
 │   ├── apiClient.ts
 │   ├── correlation.ts
