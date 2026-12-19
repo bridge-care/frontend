@@ -1,15 +1,19 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/LoginPage';
-import { RegisterPage } from '@/features/auth/RegisterPage';
-import {
-  SlotBookingWizard,
-  type BookingCreatedResult,
-} from '@/features/booking/SlotBookingWizard';
-import { PaymentModal } from '@/features/payment/PaymentModal';
-import { DoctorConsultationSchedule } from '@/features/consultation/DoctorConsultationSchedule';
+import { RegisterPatientPage } from '@/features/auth/RegisterPatientPage';
+import { RegisterProviderPage } from '@/features/auth/RegisterProviderPage';
+import { SlotBookingWizard } from '@/features/booking/SlotBookingWizard';
 import { ConsultationRoom } from '@/features/consultation/ConsultationRoom';
+import { ConsultationSummaryView } from '@/features/consultation/ConsultationSummaryView';
+import { DoctorConsultationSchedule } from '@/features/consultation/DoctorConsultationSchedule';
 import { MedicalPrescriptionForm } from '@/features/consultation/MedicalPrescriptionForm';
+import { PaymentModal } from '@/features/payment/PaymentModal';
+import {
+  toPaymentModalItemFromBooking,
+  type PaymentModalItem,
+} from '@/features/payment/types';
 
 export function LoginRouteView() {
   const navigate = useNavigate();
@@ -21,45 +25,62 @@ export function LoginRouteView() {
       <LoginPage
         onSuccess={() => navigate(fromPath, { replace: true })}
         onSwitchToRegister={() => navigate('/auth/register/patient')}
+        onSwitchToProviderRegister={() => navigate('/auth/register/provider')}
       />
     </div>
   );
 }
 
-export function RegisterRouteView({
-  initialMode,
-}: {
-  initialMode: 'PATIENT' | 'PROVIDER';
-}) {
+export function RegisterPatientRouteView() {
   const navigate = useNavigate();
   return (
     <div className="py-6">
-      <RegisterPage
-        key={initialMode}
-        initialRoleType={initialMode}
+      <RegisterPatientPage
         onSuccess={() => navigate('/auth/login')}
         onSwitchToLogin={() => navigate('/auth/login')}
+        onSwitchToProvider={() => navigate('/auth/register/provider')}
+      />
+    </div>
+  );
+}
+
+export function RegisterProviderRouteView() {
+  const navigate = useNavigate();
+  return (
+    <div className="py-6">
+      <RegisterProviderPage
+        onSuccess={(hasUploadedSession) =>
+          navigate(hasUploadedSession ? '/profile' : '/auth/login')
+        }
+        onGoToProfile={() => navigate('/profile')}
+        onSwitchToLogin={() => navigate('/auth/login')}
+        onSwitchToPatient={() => navigate('/auth/register/patient')}
       />
     </div>
   );
 }
 
 export function BookingRouteView() {
-  const [activeBooking, setActiveBooking] = useState<BookingCreatedResult | null>(null);
+  const queryClient = useQueryClient();
+  const [activePayment, setActivePayment] = useState<PaymentModalItem | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
   return (
     <>
       <SlotBookingWizard
         onBookingSuccess={(res) => {
-          setActiveBooking(res);
+          setActivePayment(toPaymentModalItemFromBooking(res));
           setIsPaymentOpen(true);
         }}
       />
       <PaymentModal
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
-        booking={activeBooking}
+        payment={activePayment}
+        onPaymentSettled={() => {
+          void queryClient.invalidateQueries({ queryKey: ['providerSlots'] });
+          void queryClient.invalidateQueries({ queryKey: ['myPayments'] });
+        }}
       />
     </>
   );
@@ -67,25 +88,25 @@ export function BookingRouteView() {
 
 export function ConsultationRouteView() {
   const navigate = useNavigate();
-  const [activeBooking, setActiveBooking] = useState<BookingCreatedResult | null>(null);
+  const queryClient = useQueryClient();
+  const [activePayment, setActivePayment] = useState<PaymentModalItem | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
   return (
     <>
       <DoctorConsultationSchedule
         onJoinRoom={(id) => navigate(`/consultation/${id}/room`)}
+        onOpenSummary={(id) => navigate(`/consultation/${id}/summary`)}
+        onOpenPrescription={(id) => navigate(`/consultation/${id}/prescription`)}
         onInitiatePayment={(details) => {
-          setActiveBooking({
-            booking_id: details.consultationId,
-            booking_code: details.orderId,
-            status: 'PENDING_PAYMENT',
-            total_price: details.amount,
-            lock_expires_at: '',
-            payment_details: {
-              order_id: details.orderId,
-              snap_token: details.snapToken,
-              redirect_url: '',
-            },
+          setActivePayment({
+            order_id: details.orderId,
+            reference_code: details.consultationId,
+            total_amount: details.amount,
+            snap_token: details.snapToken,
+            redirect_url: details.redirectUrl,
+            service_type: 'CONSULTATION',
+            initial_status: 'PENDING_PAYMENT',
           });
           setIsPaymentOpen(true);
         }}
@@ -93,7 +114,11 @@ export function ConsultationRouteView() {
       <PaymentModal
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
-        booking={activeBooking}
+        payment={activePayment}
+        onPaymentSettled={() => {
+          void queryClient.invalidateQueries({ queryKey: ['myConsultations'] });
+          void queryClient.invalidateQueries({ queryKey: ['myPayments'] });
+        }}
       />
     </>
   );
@@ -107,6 +132,19 @@ export function ConsultationRoomRouteView() {
       consultationId={id}
       onLeaveRoom={() => navigate('/consultation')}
       onOpenPrescriptionForm={() => navigate(`/consultation/${id}/prescription`)}
+      onOpenSummary={() => navigate(`/consultation/${id}/summary`)}
+    />
+  );
+}
+
+export function ConsultationSummaryRouteView() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  return (
+    <ConsultationSummaryView
+      consultationId={id}
+      onBack={() => navigate('/consultation')}
+      onOpenPrescriptionForm={() => navigate(`/consultation/${id}/prescription`)}
     />
   );
 }
@@ -117,7 +155,7 @@ export function PrescriptionRouteView() {
   return (
     <MedicalPrescriptionForm
       consultationId={id}
-      onSuccess={() => navigate('/consultation')}
+      onSuccess={() => navigate(`/consultation/${id}/summary`)}
       onCancel={() => navigate('/consultation')}
     />
   );

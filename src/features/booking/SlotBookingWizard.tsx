@@ -1,58 +1,65 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Clock, LocateFixed, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
-import { apiClient, ApiError } from '@/lib/apiClient';
-import { ServiceCatalogPage, type ServiceCatalogItem } from './ServiceCatalogPage';
+import { Textarea } from '@/components/ui/Textarea';
+import { ApiError } from '@/lib/apiClient';
+import { useIdempotentMutation } from '@/lib/idempotency';
+import { createBooking } from './api';
 import { ProviderDirectory, type ProviderItem } from './ProviderDirectory';
-import { Calendar, Clock, MapPin, AlertCircle, ShieldCheck } from 'lucide-react';
+import { ServiceCatalogPage, type ServiceCatalogItem } from './ServiceCatalogPage';
+import { SlotPickerSection, type SelectedSlotRange } from './SlotPickerSection';
+import type { BookingCreatedResult, CreateBookingPayload } from './types';
 
-export interface BookingCreatedResult {
-  booking_id: string;
-  booking_code: string;
-  status: string;
-  total_price: number;
-  lock_expires_at: string;
-  payment_details: {
-    order_id: string;
-    snap_token: string;
-    redirect_url: string;
-  };
-}
+export type { BookingCreatedResult };
 
 interface SlotBookingWizardProps {
   onBookingSuccess: (result: BookingCreatedResult) => void;
   onCancel?: () => void;
 }
 
+function getDefaultBookingDate(): string {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return tomorrow.toISOString().slice(0, 10);
+}
+
+function formatTimer(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export function SlotBookingWizard({
   onBookingSuccess,
   onCancel,
 }: SlotBookingWizardProps) {
+  const queryClient = useQueryClient();
+  const minDate = getDefaultBookingDate();
   const [selectedService, setSelectedService] = useState<ServiceCatalogItem | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<ProviderItem | null>(null);
-
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const defaultDateStr = tomorrow.toISOString().split('T')[0];
-
-  const [bookingDate, setBookingDate] = useState(defaultDateStr);
-  const [startHour, setStartHour] = useState('09:00');
-  const [durationHours, setDurationHours] = useState('2');
-  const [serviceAddress, setServiceAddress] = useState(
-    'Jl. Jend. Sudirman Kav. 52-53, Jakarta Selatan'
-  );
-
-  const [isLoading, setIsLoading] = useState(false);
+  const [bookingDate, setBookingDate] = useState(minDate);
+  const [durationMinutes, setDurationMinutes] = useState<60 | 120>(120);
+  const [selectedSlot, setSelectedSlot] = useState<SelectedSlotRange | null>(null);
+  const [serviceAddress, setServiceAddress] = useState('');
+  const [latitude, setLatitude] = useState('-6.2088');
+  const [longitude, setLongitude] = useState('106.8456');
+  const [geoNotice, setGeoNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-
+  const [correlationId, setCorrelationId] = useState<string | undefined>();
   const [activeLockExpiration, setActiveLockExpiration] = useState<Date | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!activeLockExpiration) {
-      return;
-    }
+  const { execute: executeIdempotentBooking, resetKey } = useIdempotentMutation(
+    (payload: CreateBookingPayload, idempotencyKey: string) =>
+      createBooking(payload, idempotencyKey)
+  );
 
+  useEffect(() => {
+    if (!activeLockExpiration) return;
     const interval = setInterval(() => {
       const diff = Math.floor((activeLockExpiration.getTime() - Date.now()) / 1000);
       if (diff <= 0) {
@@ -62,22 +69,29 @@ export function SlotBookingWizard({
         setRemainingSeconds(diff);
       }
     }, 1000);
-
     return () => clearInterval(interval);
   }, [activeLockExpiration]);
 
-  const formatTimer = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  const estimatedTotal = selectedProvider
+    ? selectedProvider.hourly_rate * (durationMinutes === 120 ? 2 : 1)
+    : 0;
 
-  const calculateTotalPrice = () => {
-    if (!selectedProvider) {
-      return 0;
+  const handleDetectLocation = () => {
+    setGeoNotice('');
+    if (!navigator.geolocation) {
+      setGeoNotice('Peramban tidak mendukung geolokasi; isi koordinat secara manual.');
+      return;
     }
-    const hours = parseInt(durationHours, 10) || 1;
-    return selectedProvider.hourly_rate * hours;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(pos.coords.latitude.toFixed(6));
+        setLongitude(pos.coords.longitude.toFixed(6));
+        setGeoNotice('Koordinat GPS perangkat berhasil dimuat.');
+      },
+      () => {
+        setGeoNotice('Izin lokasi ditolak; silakan sesuaikan koordinat secara manual.');
+      }
+    );
   };
 
   const handleBookingSubmit = async (e: FormEvent) => {
@@ -86,36 +100,54 @@ export function SlotBookingWizard({
       setErrorMessage('Pilih tenaga medis terlebih dahulu.');
       return;
     }
+    if (!selectedSlot) {
+      setErrorMessage('Pilih slot waktu kunjungan yang tersedia.');
+      return;
+    }
 
-    setIsLoading(true);
+    setIsSubmitting(true);
     setErrorMessage('');
+    setCorrelationId(undefined);
 
-    const startDateTime = new Date(`${bookingDate}T${startHour}:00`);
-    const hours = parseInt(durationHours, 10) || 1;
-    const endDateTime = new Date(startDateTime.getTime() + hours * 60 * 60 * 1000);
+    const parsedLat = Number(latitude);
+    const parsedLng = Number(longitude);
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+      setIsSubmitting(false);
+      setErrorMessage('Koordinat lintang dan bujur wajib berupa angka valid.');
+      return;
+    }
 
     try {
-      const result = await apiClient.post<BookingCreatedResult>('/v1/bookings', {
+      const result = await executeIdempotentBooking({
         healthcare_provider_id: selectedProvider.provider_id,
-        service_id: selectedService?.id,
-        start_time: startDateTime.toISOString(),
-        end_time: endDateTime.toISOString(),
-        service_address: serviceAddress,
-        service_latitude: -6.2088,
-        service_longitude: 106.8456,
+        service_id: selectedService?.id ?? null,
+        start_time: selectedSlot.start_time,
+        end_time: selectedSlot.end_time,
+        service_address: serviceAddress.trim(),
+        service_latitude: parsedLat,
+        service_longitude: parsedLng,
       });
 
       if (result.lock_expires_at) {
-        setActiveLockExpiration(new Date(result.lock_expires_at));
+        const expDate = new Date(result.lock_expires_at);
+        setActiveLockExpiration(expDate);
+        setRemainingSeconds(
+          Math.max(0, Math.floor((expDate.getTime() - Date.now()) / 1000))
+        );
       }
-
+      void queryClient.invalidateQueries({ queryKey: ['providerSlots'] });
       onBookingSuccess(result);
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.statusCode === 409 || err.statusCode === 422) {
+          resetKey();
+        }
+        setCorrelationId(err.requestId);
         if (err.statusCode === 409) {
           setErrorMessage(
-            'Slot waktu ini sedang dikunci atau telah dipesan oleh pasien lain. Silakan pilih jam atau tenaga medis yang berbeda.'
+            'Slot waktu ini baru saja terkunci atau dipesan oleh pasien lain. Pilih jam atau tenaga medis lain tanpa mengulang pengisian formulir.'
           );
+          void queryClient.invalidateQueries({ queryKey: ['providerSlots'] });
         } else {
           setErrorMessage(err.message);
         }
@@ -123,139 +155,131 @@ export function SlotBookingWizard({
         setErrorMessage('Gagal memproses pembuatan reservasi.');
       }
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
 
   return (
     <div className="space-y-6">
       {remainingSeconds !== null && remainingSeconds > 0 && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+        <div
+          role="status"
+          className="p-4 rounded-card bg-warning-50 border border-warning-200 flex items-center justify-between gap-4"
+        >
           <div className="flex items-center gap-3">
-            <Clock className="w-5 h-5 text-amber-600 animate-pulse" />
+            <Clock className="w-5 h-5 text-warning-600 animate-pulse" />
             <div>
-              <h4 className="text-sm font-bold text-amber-900">
-                Slot Waktu Dikunci Sementara (Redis Soft-Lock)
+              <h4 className="text-sm font-bold text-warning-900">
+                Slot Waktu Dikunci Sementara
               </h4>
-              <p className="text-xs text-amber-700">
-                Selesaikan pembayaran sebelum batas waktu berakhir untuk mengunci jadwal
-                secara permanen.
+              <p className="text-xs text-warning-800">
+                Selesaikan pembayaran sebelum hitung mundur habis agar jadwal terkunci.
               </p>
             </div>
           </div>
-          <div className="font-mono text-lg font-black text-amber-700 px-3 py-1 bg-amber-100 rounded-lg">
+          <div className="font-mono text-lg font-black text-warning-800 px-3 py-1 bg-warning-100 rounded-control">
             {formatTimer(remainingSeconds)}
           </div>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-4 rounded-xl bg-danger-50 border border-danger-200 text-danger-700 text-sm flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-danger-600 shrink-0 mt-0.5" />
-          <div>
-            <h4 className="font-bold text-danger-900">Kendala Reservasi</h4>
-            <p className="text-xs">{errorMessage}</p>
-          </div>
-        </div>
+        <ErrorState
+          title="Kendala Pembuatan Reservasi"
+          description={errorMessage}
+          requestId={correlationId}
+        />
       )}
 
-      <div className="space-y-4">
-        <ServiceCatalogPage
-          onSelectService={(s) => setSelectedService(s)}
-          selectedServiceId={selectedService?.id}
-        />
-      </div>
+      <ServiceCatalogPage
+        onSelectService={(s) => setSelectedService(s)}
+        selectedServiceId={selectedService?.id}
+      />
 
-      <div className="space-y-4 pt-4 border-t border-surface-border">
+      <div className="pt-4 border-t border-surface-border">
         <ProviderDirectory
-          onSelectProvider={(p) => setSelectedProvider(p)}
+          onSelectProvider={(p) => {
+            setSelectedProvider(p);
+            setSelectedSlot(null);
+          }}
           selectedProviderId={selectedProvider?.provider_id}
           specializationFilter={selectedService?.category}
         />
       </div>
 
       {selectedProvider && (
-        <div className="p-6 rounded-xl border border-primary-200 bg-primary-50/20 space-y-4">
+        <div className="p-6 rounded-card border border-primary-200 bg-primary-50/20 space-y-4">
           <div className="flex items-center gap-2 text-primary-800">
             <ShieldCheck className="w-5 h-5 text-primary-600" />
-            <h3 className="font-bold text-base">Detail Konfirmasi Jadwal & Lokasi</h3>
+            <h3 className="font-bold text-base">
+              Konfirmasi Jadwal & Alamat: {selectedProvider.full_name}
+            </h3>
           </div>
 
           <form onSubmit={handleBookingSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-text-main flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5" /> Tanggal Kunjungan
-                </label>
-                <input
-                  type="date"
-                  className="w-full text-xs px-3 py-2 rounded-control border border-surface-border bg-surface-card"
-                  value={bookingDate}
-                  onChange={(e) => setBookingDate(e.target.value)}
-                  min={defaultDateStr}
-                  required
-                />
-              </div>
+            <SlotPickerSection
+              providerId={selectedProvider.provider_id}
+              bookingDate={bookingDate}
+              minDate={minDate}
+              durationMinutes={durationMinutes}
+              selectedStartTime={selectedSlot?.start_time}
+              onDateChange={setBookingDate}
+              onDurationChange={setDurationMinutes}
+              onSelectSlot={setSelectedSlot}
+            />
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-text-main flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" /> Jam Mulai
-                </label>
-                <select
-                  className="w-full text-xs px-3 py-2 rounded-control border border-surface-border bg-surface-card"
-                  value={startHour}
-                  onChange={(e) => setStartHour(e.target.value)}
-                >
-                  <option value="08:00">08:00 WIB</option>
-                  <option value="09:00">09:00 WIB</option>
-                  <option value="10:00">10:00 WIB</option>
-                  <option value="13:00">13:00 WIB</option>
-                  <option value="14:00">14:00 WIB</option>
-                  <option value="15:00">15:00 WIB</option>
-                  <option value="16:00">16:00 WIB</option>
-                </select>
-              </div>
+            <Textarea
+              id="booking-address"
+              label="Alamat Lengkap Kunjungan"
+              placeholder="Nama jalan, nomor rumah, patokan, kecamatan, dan kota"
+              value={serviceAddress}
+              onChange={(e) => setServiceAddress(e.target.value)}
+              rows={2}
+              required
+            />
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-text-main">
-                  Durasi Kunjungan
-                </label>
-                <select
-                  className="w-full text-xs px-3 py-2 rounded-control border border-surface-border bg-surface-card"
-                  value={durationHours}
-                  onChange={(e) => setDurationHours(e.target.value)}
-                >
-                  <option value="1">1 Jam (Tindakan Cepat)</option>
-                  <option value="2">2 Jam (Tindakan Komprehensif)</option>
-                  <option value="3">3 Jam</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-text-main flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5" /> Alamat Lengkap Pasien
-              </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <Input
-                id="booking-address"
-                placeholder="Jalan, No. Rumah, RT/RW, Kelurahan, Kecamatan"
-                value={serviceAddress}
-                onChange={(e) => setServiceAddress(e.target.value)}
+                id="booking-latitude"
+                type="number"
+                step="any"
+                label="Lintang (Latitude)"
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
                 required
               />
+              <Input
+                id="booking-longitude"
+                type="number"
+                step="any"
+                label="Bujur (Longitude)"
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+                required
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={handleDetectLocation}
+                leftIcon={<LocateFixed className="w-4 h-4" />}
+              >
+                Gunakan Lokasi Saat Ini
+              </Button>
             </div>
+            {geoNotice && <p className="text-xs text-text-muted">{geoNotice}</p>}
 
-            <div className="p-4 rounded-lg bg-surface-card border border-surface-border flex items-center justify-between">
+            <div className="p-4 rounded-control bg-surface-card border border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="text-xs text-text-muted block">
                   Estimasi Total Biaya
                 </span>
                 <span className="text-xl font-black text-primary-700">
-                  Rp {calculateTotalPrice().toLocaleString('id-ID')}
+                  Rp {estimatedTotal.toLocaleString('id-ID')}
                 </span>
-                <span className="text-[10px] text-text-muted block">
-                  ({durationHours} jam x Rp{' '}
-                  {selectedProvider.hourly_rate.toLocaleString('id-ID')})
+                <span className="text-[11px] text-text-muted block">
+                  {durationMinutes / 60} jam x Rp{' '}
+                  {selectedProvider.hourly_rate.toLocaleString('id-ID')}
                 </span>
               </div>
 
@@ -265,7 +289,7 @@ export function SlotBookingWizard({
                     Batal
                   </Button>
                 )}
-                <Button variant="primary" type="submit" isLoading={isLoading}>
+                <Button variant="primary" type="submit" isLoading={isSubmitting}>
                   Kunci Slot & Lanjut Pembayaran
                 </Button>
               </div>

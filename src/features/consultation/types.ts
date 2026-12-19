@@ -4,18 +4,25 @@ export interface ICEServerConfig {
   credential?: string;
 }
 
+export interface PrescriptionItem {
+  name: string;
+  dosage: string;
+  quantity: number;
+}
+
+export interface PrescriptionData {
+  medicines: PrescriptionItem[];
+}
+
 export interface ConsultationDetail {
   id: string;
-  consultationCode: string;
-  patientId: string;
-  doctorId: string;
-  doctorName?: string;
-  patientName?: string;
-  scheduledStart?: string;
-  actualStartedAt?: string;
-  actualEndedAt?: string;
-  maxDurationSeconds: number;
-  remainingSeconds?: number;
+  consultation_code: string;
+  patient_id: string;
+  doctor_id: string;
+  scheduled_start?: string | null;
+  actual_started_at?: string | null;
+  actual_ended_at?: string | null;
+  max_duration_seconds: number;
   price: number;
   status:
     | 'PENDING_PAYMENT'
@@ -23,20 +30,29 @@ export interface ConsultationDetail {
     | 'ACTIVE'
     | 'CONSULTATION_ENDED'
     | 'SUMMARY_FILED'
-    | 'EXPIRED';
-  medicalSummary?: string;
-  prescriptionData?: PrescriptionData;
+    | 'EXPIRED'
+    | 'REQUIRES_REFUND'
+    | 'REFUNDED'
+    | 'CANCELLED';
+  medical_summary?: string | null;
+  prescription_data?: PrescriptionData | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ChatMessagePayload {
+  file_url?: string;
+  [key: string]: unknown;
 }
 
 export interface ChatMessage {
   id: string;
-  consultationId: string;
-  senderId: string;
-  senderName?: string;
-  messageType: 'TEXT' | 'IMAGE' | 'DOCUMENT';
+  consultation_id: string;
+  sender_id: string;
+  message_type: 'TEXT' | 'IMAGE' | 'DOCUMENT' | string;
   content: string;
-  fileUrl?: string;
-  sentAt: string;
+  payload?: ChatMessagePayload | null;
+  sent_at: string;
 }
 
 export interface WebRTCSignalData {
@@ -46,12 +62,39 @@ export interface WebRTCSignalData {
   candidate?: RTCIceCandidateInit;
 }
 
-export interface PrescriptionItem {
-  name: string;
-  dosage: string;
-  quantity: number;
+export interface DoctorScheduleItem {
+  id: string;
+  doctor_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  max_quota: number;
+  is_active: boolean;
+  booked_count: number;
+  remaining_quota: number;
 }
 
-export interface PrescriptionData {
-  medicines: PrescriptionItem[];
+export interface UpsertScheduleInput {
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  max_quota: number;
+  is_active: boolean;
+}
+
+export interface CreateConsultationPayload {
+  doctor_id: string;
+  scheduled_start?: string | null;
+}
+
+export interface CreateConsultationResult {
+  consultation_id: string;
+  consultation_code: string;
+  status: string;
+  price: number;
+  payment_details: {
+    order_id: string;
+    snap_token: string;
+    redirect_url: string;
+  };
 }

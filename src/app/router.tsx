@@ -1,19 +1,23 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { ProfileMedicalRecordPage } from '@/features/auth/ProfileMedicalRecordPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RoleGuard } from '@/features/auth/RoleGuard';
-import { ServiceCatalogPage } from '@/features/booking/ServiceCatalogPage';
 import { ProviderDirectory } from '@/features/booking/ProviderDirectory';
-import { BillingHistoryPage } from '@/features/payment/BillingHistoryPage';
+import { ProviderOrderConsole } from '@/features/booking/ProviderOrderConsole';
+import { ServiceCatalogPage } from '@/features/booking/ServiceCatalogPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { BillingHistoryPage } from '@/features/payment/BillingHistoryPage';
 import { AppShell } from './AppShell';
 import { NotFoundPage, RouteNoticePage } from './RoutePlaceholders';
 import {
   BookingRouteView,
   ConsultationRoomRouteView,
   ConsultationRouteView,
+  ConsultationSummaryRouteView,
   LoginRouteView,
   PrescriptionRouteView,
-  RegisterRouteView,
+  RegisterPatientRouteView,
+  RegisterProviderRouteView,
 } from './RouteViews';
 
 export const router = createBrowserRouter([
@@ -31,20 +35,17 @@ export const router = createBrowserRouter([
       },
       {
         path: 'auth/register/patient',
-        element: <RegisterRouteView initialMode="PATIENT" />,
+        element: <RegisterPatientRouteView />,
       },
       {
         path: 'auth/register/provider',
-        element: <RegisterRouteView initialMode="PROVIDER" />,
+        element: <RegisterProviderRouteView />,
       },
       {
         path: 'profile',
         element: (
           <ProtectedRoute>
-            <RouteNoticePage
-              title="Profil & Rekam Medis"
-              description="Halaman pembaruan biodata dan kredensial aktif."
-            />
+            <ProfileMedicalRecordPage />
           </ProtectedRoute>
         ),
       },
@@ -73,10 +74,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['NURSE', 'PHYSIOTHERAPIST', 'DOCTOR']}>
-              <RouteNoticePage
-                title="Konsol Kunjungan Tenaga Medis"
-                description="Daftar kunjungan home care terkonfirmasi."
-              />
+              <ProviderOrderConsole />
             </RoleGuard>
           </ProtectedRoute>
         ),
@@ -106,10 +104,7 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <RoleGuard allowedRoles={['PATIENT', 'DOCTOR']}>
-              <RouteNoticePage
-                title="Ringkasan Telekonsultasi"
-                description="Ringkasan diagnosa dan resep elektronik sesi."
-              />
+              <ConsultationSummaryRouteView />
             </RoleGuard>
           </ProtectedRoute>
         ),

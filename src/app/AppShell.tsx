@@ -1,8 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { LogIn, LogOut, Menu, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { apiClient } from '@/lib/apiClient';
+import { useLogout } from '@/features/auth/useLogout';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { getVisibleNavItems } from './routes';
@@ -10,24 +9,14 @@ import { MobileNavDrawer } from './MobileNavDrawer';
 
 export function AppShell() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { user, isAuthenticated, clearAuth } = useAuthStore();
+  const { logout } = useLogout();
+  const { user, isAuthenticated } = useAuthStore();
   const { isSidebarOpen, toggleSidebar } = useUiStore();
 
   const navItems = getVisibleNavItems(isAuthenticated, user?.role);
 
   const handleLogout = async () => {
-    try {
-      await apiClient.post('/api/v1/auth/logout', undefined, {
-        skipAuthRefresh: true,
-      });
-    } catch {
-      clearAuth();
-    } finally {
-      clearAuth();
-      queryClient.clear();
-      navigate('/auth/login');
-    }
+    await logout();
   };
 
   return (
