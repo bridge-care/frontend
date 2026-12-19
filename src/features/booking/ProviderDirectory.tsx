@@ -1,18 +1,17 @@
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '@/lib/apiClient';
 import { Button } from '@/components/ui/Button';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { UserCheck, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { ApiError } from '@/lib/apiClient';
+import { listProviders } from './api';
+import { ProviderCard } from './ProviderCard';
+import type { ProviderItem } from './types';
 
-export interface ProviderItem {
-  provider_id: string;
-  full_name: string;
-  specialization: string;
-  str_number: string;
-  hourly_rate: number;
-  is_verified: boolean;
-}
+export type { ProviderItem };
 
 interface ProviderDirectoryProps {
   onSelectProvider?: (provider: ProviderItem) => void;
@@ -20,124 +19,189 @@ interface ProviderDirectoryProps {
   specializationFilter?: string;
 }
 
+const roleOptions = [
+  { value: '', label: 'Semua Profesi' },
+  { value: 'NURSE', label: 'Perawat' },
+  { value: 'PHYSIOTHERAPIST', label: 'Fisioterapis' },
+  { value: 'DOCTOR', label: 'Dokter' },
+];
+
+const ratingOptions = [
+  { value: '0', label: 'Semua Rating' },
+  { value: '4', label: 'Rating >= 4.0' },
+  { value: '4.5', label: 'Rating >= 4.5' },
+];
+
 export function ProviderDirectory({
   onSelectProvider,
   selectedProviderId,
-  specializationFilter,
+  specializationFilter = '',
 }: ProviderDirectoryProps) {
-  const endpoint = specializationFilter
-    ? `/v1/providers?specialization=${encodeURIComponent(specializationFilter)}`
-    : '/v1/providers';
+  const [role, setRole] = useState('');
+  const [specializationInput, setSpecializationInput] = useState(specializationFilter);
+  const [minRating, setMinRating] = useState('0');
+  const [maxRate, setMaxRate] = useState('');
+  const [page, setPage] = useState(1);
+
+  const activeSpec = specializationInput.trim() || specializationFilter;
 
   const {
     data: providersPage,
     isLoading,
-    isError,
+    error,
+    refetch,
   } = useQuery({
-    queryKey: ['providers', specializationFilter],
-    queryFn: () => apiClient.getPaginated<ProviderItem>(endpoint),
+    queryKey: ['providers', role, activeSpec, page],
+    queryFn: () =>
+      listProviders({
+        role: role || undefined,
+        specialization: activeSpec || undefined,
+        page,
+        limit: 9,
+      }),
   });
-  const providers = providersPage?.data ?? [];
+
+  const filteredProviders = useMemo(() => {
+    const raw = providersPage?.data ?? [];
+    const minRatingVal = Number(minRating) || 0;
+    const maxRateVal = Number(maxRate);
+    return raw.filter((item) => {
+      if (item.rating < minRatingVal) return false;
+      if (maxRate && Number.isFinite(maxRateVal) && maxRateVal > 0) {
+        if (item.hourly_rate > maxRateVal) return false;
+      }
+      return true;
+    });
+  }, [maxRate, minRating, providersPage?.data]);
 
   if (isLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-48" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-44 w-full" />
+          <Skeleton className="h-44 w-full" />
+          <Skeleton className="h-44 w-full" />
         </div>
       </div>
     );
   }
 
-  if (isError || !providers || providers.length === 0) {
+  if (error) {
     return (
-      <EmptyState
-        title="Belum Ada Tenaga Medis Siaga"
-        description="Saat ini belum ada tenaga medis terverifikasi yang cocok dengan kriteria pencarian."
+      <ErrorState
+        title="Gagal Memuat Direktori Tenaga Medis"
+        description={
+          error instanceof ApiError
+            ? error.message
+            : 'Data tenaga medis terverifikasi tidak dapat dimuat.'
+        }
+        requestId={error instanceof ApiError ? error.requestId : undefined}
+        onRetry={() => void refetch()}
       />
     );
   }
 
+  const totalPages = providersPage?.meta.total_pages ?? 1;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Direktori Tenaga Medis</h2>
-          <p className="text-xs text-text-muted">
-            Pilih perawat atau fisioterapis berlisensi STR aktif untuk kunjungan ke rumah
-          </p>
-        </div>
+      <div>
+        <h2 className="text-xl font-bold tracking-tight text-text-main">
+          Direktori Tenaga Medis
+        </h2>
+        <p className="text-xs text-text-muted">
+          Pilih tenaga medis terverifikasi STR aktif untuk kunjungan home care
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {providers.map((p) => {
-          const isSelected = selectedProviderId === p.provider_id;
-          return (
-            <div
-              key={p.provider_id}
-              className={`p-5 rounded-xl border transition-all ${
-                isSelected
-                  ? 'border-primary-600 bg-primary-50/30 shadow-sm ring-1 ring-primary-600'
-                  : 'border-surface-border bg-surface-card hover:border-surface-border-strong'
-              }`}
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-bold text-sm">
-                    {p.full_name.charAt(0)}
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-text-main flex items-center gap-1.5">
-                      {p.full_name}
-                      {p.is_verified && (
-                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      )}
-                    </h3>
-                    <span className="text-xs text-text-muted">{p.specialization}</span>
-                  </div>
-                </div>
-              </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-surface-card border border-surface-border rounded-card p-3">
+        <Select
+          id="provider-filter-role"
+          label="Profesi"
+          sizeVariant="sm"
+          options={roleOptions}
+          value={role}
+          onChange={(e) => {
+            setRole(e.target.value);
+            setPage(1);
+          }}
+        />
+        <Input
+          id="provider-filter-spec"
+          label="Spesialisasi"
+          sizeVariant="sm"
+          placeholder="Luka, Fisioterapi, Umum..."
+          value={specializationInput}
+          onChange={(e) => {
+            setSpecializationInput(e.target.value);
+            setPage(1);
+          }}
+        />
+        <Select
+          id="provider-filter-rating"
+          label="Rating Minimal"
+          sizeVariant="sm"
+          options={ratingOptions}
+          value={minRating}
+          onChange={(e) => setMinRating(e.target.value)}
+        />
+        <Input
+          id="provider-filter-rate"
+          type="number"
+          min={0}
+          step={25000}
+          label="Tarif Maksimal (Rp)"
+          sizeVariant="sm"
+          placeholder="Contoh: 200000"
+          value={maxRate}
+          onChange={(e) => setMaxRate(e.target.value)}
+        />
+      </div>
 
-              <div className="bg-surface-bg rounded-lg p-2.5 mb-4 text-xs space-y-1 border border-surface-border/60">
-                <div className="flex justify-between">
-                  <span className="text-text-muted">No. STR:</span>
-                  <span className="font-mono font-medium">{p.str_number}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">Status:</span>
-                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                    <UserCheck className="w-3.5 h-3.5" /> Terverifikasi
-                  </span>
-                </div>
-              </div>
+      {filteredProviders.length === 0 ? (
+        <EmptyState
+          title="Belum Ada Tenaga Medis Siaga"
+          description="Saat ini tidak ditemukan tenaga medis terverifikasi untuk kriteria penyaring tersebut."
+        />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredProviders.map((p) => (
+              <ProviderCard
+                key={p.provider_id}
+                provider={p}
+                isSelected={selectedProviderId === p.provider_id}
+                onSelect={onSelectProvider}
+              />
+            ))}
+          </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-surface-border/60">
-                <div>
-                  <span className="text-[10px] text-text-muted block">Tarif per Jam</span>
-                  <span className="text-sm font-extrabold text-primary-700">
-                    Rp {p.hourly_rate.toLocaleString('id-ID')}
-                  </span>
-                </div>
-
-                {onSelectProvider && (
-                  <Button
-                    size="sm"
-                    variant={isSelected ? 'primary' : 'outline'}
-                    onClick={() => onSelectProvider(p)}
-                    leftIcon={
-                      isSelected ? <CheckCircle2 className="w-3.5 h-3.5" /> : undefined
-                    }
-                  >
-                    {isSelected ? 'Terpilih' : 'Pilih Mitra'}
-                  </Button>
-                )}
-              </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              >
+                Sebelumnya
+              </Button>
+              <span className="text-xs text-text-muted">
+                Halaman {page} dari {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((prev) => prev + 1)}
+              >
+                Berikutnya
+              </Button>
             </div>
-          );
-        })}
-      </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

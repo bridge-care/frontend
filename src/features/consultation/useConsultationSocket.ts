@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '@/lib/apiClient';
 import type { ChatMessage, WebRTCSignalData } from './types';
 
@@ -15,6 +15,8 @@ interface UseConsultationSocketOptions {
   onSessionTerminated?: (reason: string) => void;
 }
 
+const MAX_RECONNECT_ATTEMPTS = 3;
+
 export function useConsultationSocket({
   consultationId,
   onMessageReceived,
@@ -24,9 +26,12 @@ export function useConsultationSocket({
   onSessionTerminated,
 }: UseConsultationSocketOptions) {
   const [isConnected, setIsConnected] = useState(false);
+  const [isReconnecting, setIsReconnecting] = useState(false);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const normalClosedRef = useRef(false);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handlersRef = useRef({
     onMessageReceived,
     onSignalReceived,
@@ -54,6 +59,7 @@ export function useConsultationSocket({
   useEffect(() => {
     if (!consultationId) return;
     let disposed = false;
+    let attemptCount = 0;
     normalClosedRef.current = false;
 
     const connectSocket = async () => {
@@ -63,32 +69,33 @@ export function useConsultationSocket({
         );
         if (disposed) return;
 
-        const ticket = ticketRes.ticket;
         const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const wsHost = window.location.host;
-        const wsUrl = `${wsProtocol}//${wsHost}/ws/consultations?ticket=${ticket}`;
-
+        const wsUrl = `${wsProtocol}//${wsHost}/ws/consultations?ticket=${encodeURIComponent(ticketRes.ticket)}`;
         const socket = new WebSocket(wsUrl);
         wsRef.current = socket;
 
         socket.onopen = () => {
+          attemptCount = 0;
           setIsConnected(true);
+          setIsReconnecting(false);
+          setReconnectAttempt(0);
           setError(null);
         };
 
         socket.onmessage = (event) => {
           try {
-            const parsed = JSON.parse(event.data) as {
+            const parsed = JSON.parse(event.data as string) as {
               event: string;
               data: unknown;
             };
-            const handlers = handlersRef.current;
+            const h = handlersRef.current;
             if (parsed.event === 'SEND_MESSAGE') {
-              handlers.onMessageReceived?.(parsed.data as ChatMessage);
+              h.onMessageReceived?.(parsed.data as ChatMessage);
             } else if (parsed.event === 'WEBRTC_SIGNAL') {
-              handlers.onSignalReceived?.(parsed.data as WebRTCSignalData);
+              h.onSignalReceived?.(parsed.data as WebRTCSignalData);
             } else if (parsed.event === 'SESSION_ENGAGED') {
-              handlers.onSessionEngaged?.(
+              h.onSessionEngaged?.(
                 parsed.data as {
                   consultation_id: string;
                   max_duration_seconds: number;
@@ -96,34 +103,54 @@ export function useConsultationSocket({
                 }
               );
             } else if (parsed.event === 'SESSION_WARNING') {
-              handlers.onSessionWarning?.(
+              h.onSessionWarning?.(
                 parsed.data as { remaining_seconds: number; message: string }
               );
             } else if (parsed.event === 'SESSION_TERMINATED') {
               normalClosedRef.current = true;
-              const termData = parsed.data as { reason?: string } | undefined;
-              handlers.onSessionTerminated?.(termData?.reason || 'MAX_DURATION_REACHED');
+              const term = parsed.data as { reason?: string } | undefined;
+              h.onSessionTerminated?.(term?.reason || 'MAX_DURATION_REACHED');
             }
-          } catch (e) {
-            console.error(e);
+          } catch {
+            setError('Format pesan WebSocket tidak valid.');
           }
         };
 
         socket.onclose = (event) => {
           setIsConnected(false);
-          if (event.code === 1000 || normalClosedRef.current) {
+          if (event.code === 1000) {
+            normalClosedRef.current = true;
+            handlersRef.current.onSessionTerminated?.(event.reason || 'NORMAL_CLOSURE');
             return;
+          }
+          if (normalClosedRef.current || disposed) {
+            return;
+          }
+          if (attemptCount < MAX_RECONNECT_ATTEMPTS) {
+            const delayMs = 1000 * Math.pow(2, attemptCount);
+            attemptCount += 1;
+            setReconnectAttempt(attemptCount);
+            setIsReconnecting(true);
+            reconnectTimerRef.current = setTimeout(() => {
+              if (!disposed && !normalClosedRef.current) {
+                void connectSocket();
+              }
+            }, delayMs);
+          } else {
+            setIsReconnecting(false);
+            setError('Koneksi real-time terputus setelah batas percobaan ulang.');
           }
         };
 
         socket.onerror = () => {
-          setError('Koneksi WebSocket terputus.');
+          setError('Koneksi WebSocket mengalami gangguan.');
         };
       } catch (err: unknown) {
         if (disposed) return;
-        const message =
-          err instanceof Error ? err.message : 'Gagal memperoleh tiket WebSocket.';
-        setError(message);
+        setIsReconnecting(false);
+        setError(
+          err instanceof Error ? err.message : 'Gagal memperoleh tiket WebSocket.'
+        );
       }
     };
 
@@ -131,12 +158,15 @@ export function useConsultationSocket({
 
     return () => {
       disposed = true;
+      normalClosedRef.current = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+      }
       if (wsRef.current) {
-        normalClosedRef.current = true;
         wsRef.current.close(1000, 'Component unmounted');
       }
     };
   }, [consultationId]);
 
-  return { isConnected, error, sendEvent };
+  return { isConnected, isReconnecting, reconnectAttempt, error, sendEvent };
 }

@@ -1,10 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import {
-  DataTablePagination,
-  sortTableRows,
-  type CursorPaginationConfig,
-} from './DataTablePagination';
+import { DataTablePagination, type CursorPaginationConfig } from './DataTablePagination';
+import { sortTableRows } from './dataTableSort';
 import { EmptyState } from './EmptyState';
 import { Skeleton } from './Skeleton';
 

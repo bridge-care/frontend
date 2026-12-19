@@ -1,18 +1,17 @@
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '@/lib/apiClient';
 import { Button } from '@/components/ui/Button';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Stethoscope, CheckCircle2 } from 'lucide-react';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { ApiError } from '@/lib/apiClient';
+import { listServices } from './api';
+import { ServiceCard } from './ServiceCard';
+import type { ServiceCatalogItem } from './types';
 
-export interface ServiceCatalogItem {
-  id: string;
-  service_name: string;
-  category: string;
-  description: string;
-  base_rate: number;
-  is_active: boolean;
-}
+export type { ServiceCatalogItem };
 
 interface ServiceCatalogPageProps {
   onSelectService?: (service: ServiceCatalogItem) => void;
@@ -23,14 +22,44 @@ export function ServiceCatalogPage({
   onSelectService,
   selectedServiceId,
 }: ServiceCatalogPageProps) {
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [maxRate, setMaxRate] = useState('');
+
   const {
-    data: services,
+    data: services = [],
     isLoading,
-    isError,
+    error,
+    refetch,
   } = useQuery({
     queryKey: ['serviceCatalogs'],
-    queryFn: () => apiClient.get<ServiceCatalogItem[]>('/v1/services'),
+    queryFn: listServices,
   });
+
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set(services.map((s) => s.category))).sort();
+    return [
+      { value: '', label: 'Semua Kategori' },
+      ...unique.map((cat) => ({ value: cat, label: cat })),
+    ];
+  }, [services]);
+
+  const filteredServices = useMemo(() => {
+    const keyword = searchKeyword.trim().toLowerCase();
+    const maxRateNum = Number(maxRate);
+    return services.filter((item) => {
+      if (selectedCategory && item.category !== selectedCategory) return false;
+      if (maxRate && Number.isFinite(maxRateNum) && maxRateNum > 0) {
+        if (item.base_rate > maxRateNum) return false;
+      }
+      if (keyword) {
+        const text =
+          `${item.service_name} ${item.category} ${item.description}`.toLowerCase();
+        if (!text.includes(keyword)) return false;
+      }
+      return true;
+    });
+  }, [maxRate, searchKeyword, selectedCategory, services]);
 
   if (isLoading) {
     return (
@@ -45,79 +74,94 @@ export function ServiceCatalogPage({
     );
   }
 
-  if (isError || !services || services.length === 0) {
+  if (error) {
     return (
-      <EmptyState
-        title="Katalog Layanan Belum Tersedia"
-        description="Saat ini daftar tindakan medis sedang diperbarui oleh tim admin."
+      <ErrorState
+        title="Gagal Memuat Katalog Layanan"
+        description={
+          error instanceof ApiError
+            ? error.message
+            : 'Daftar tindakan medis tidak dapat dimuat.'
+        }
+        requestId={error instanceof ApiError ? error.requestId : undefined}
+        onRetry={() => void refetch()}
       />
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Katalog Tindakan Medis</h2>
-          <p className="text-xs text-text-muted">
-            Pilih tindakan home care yang dibutuhkan untuk perawatan di rumah
-          </p>
-        </div>
+      <div>
+        <h2 className="text-xl font-bold tracking-tight text-text-main">
+          Katalog Tindakan Medis
+        </h2>
+        <p className="text-xs text-text-muted">
+          Pilih tindakan home care yang dibutuhkan untuk perawatan di rumah
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {services.map((item) => {
-          const isSelected = selectedServiceId === item.id;
-          return (
-            <div
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-surface-card border border-surface-border rounded-card p-3">
+        <Input
+          id="catalog-search"
+          label="Cari Layanan"
+          sizeVariant="sm"
+          placeholder="Nama tindakan atau deskripsi..."
+          value={searchKeyword}
+          onChange={(e) => setSearchKeyword(e.target.value)}
+        />
+        <Select
+          id="catalog-category"
+          label="Kategori"
+          sizeVariant="sm"
+          options={categories}
+          value={selectedCategory}
+          onChange={(e) => setSelectedCategory(e.target.value)}
+        />
+        <Input
+          id="catalog-max-rate"
+          type="number"
+          min={0}
+          step={25000}
+          label="Tarif Maksimal (Rp)"
+          sizeVariant="sm"
+          placeholder="Contoh: 250000"
+          value={maxRate}
+          onChange={(e) => setMaxRate(e.target.value)}
+        />
+      </div>
+
+      {filteredServices.length === 0 ? (
+        <EmptyState
+          title="Katalog Layanan Tidak Ditemukan"
+          description="Belum ada tindakan medis aktif yang cocok dengan penyaringan saat ini."
+          action={
+            searchKeyword || selectedCategory || maxRate ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchKeyword('');
+                  setSelectedCategory('');
+                  setMaxRate('');
+                }}
+              >
+                Atur Ulang Penyaring
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredServices.map((item) => (
+            <ServiceCard
               key={item.id}
-              className={`p-5 rounded-xl border transition-all ${
-                isSelected
-                  ? 'border-primary-600 bg-primary-50/30 shadow-sm ring-1 ring-primary-600'
-                  : 'border-surface-border bg-surface-card hover:border-surface-border-strong'
-              }`}
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-9 h-9 rounded-lg bg-primary-50 text-primary-600 flex items-center justify-center">
-                  <Stethoscope className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-surface-bg border border-surface-border text-text-muted">
-                  {item.category}
-                </span>
-              </div>
-
-              <h3 className="text-base font-bold text-text-main mb-1">
-                {item.service_name}
-              </h3>
-              <p className="text-xs text-text-muted mb-4 line-clamp-2">
-                {item.description}
-              </p>
-
-              <div className="flex items-center justify-between pt-3 border-t border-surface-border/60">
-                <div>
-                  <span className="text-[10px] text-text-muted block">Tarif Mulai</span>
-                  <span className="text-sm font-extrabold text-primary-700">
-                    Rp {item.base_rate.toLocaleString('id-ID')}
-                  </span>
-                </div>
-
-                {onSelectService && (
-                  <Button
-                    size="sm"
-                    variant={isSelected ? 'primary' : 'outline'}
-                    onClick={() => onSelectService(item)}
-                    leftIcon={
-                      isSelected ? <CheckCircle2 className="w-3.5 h-3.5" /> : undefined
-                    }
-                  >
-                    {isSelected ? 'Dipilih' : 'Pilih Layanan'}
-                  </Button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              service={item}
+              isSelected={selectedServiceId === item.id}
+              onSelect={onSelectService}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
