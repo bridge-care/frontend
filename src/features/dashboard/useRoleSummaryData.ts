@@ -80,7 +80,7 @@ export function useRoleSummaryData(user: UserProfile) {
   });
 
   const adminQuery = useQuery({
-    queryKey: ['dashboardAdminMetrics'],
+    queryKey: ['dashboardAdminMetrics', user.id],
     enabled: user.role === 'ADMIN',
     queryFn: () => apiClient.get<AdminMetricsSummary>('/api/v1/admin/metrics'),
   });

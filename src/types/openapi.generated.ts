@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mengunduh berkas terproteksi milik pengguna, peserta konsultasi, atau admin */
+        get: operations["getProtectedUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register/patient": {
         parameters: {
             query?: never;
@@ -311,23 +328,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/payments/snap-token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Menerbitkan Snap Token Midtrans untuk transaksi layanan */
-        post: operations["createSnapToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/payments": {
         parameters: {
             query?: never;
@@ -414,14 +414,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/consultations/ice-servers": {
+    "/api/v1/consultations/{id}/ice-servers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Mengambil daftar server STUN dan kredensial sementara TURN HMAC-SHA1 */
+        /** Mengambil daftar server STUN dan kredensial sementara TURN HMAC-SHA1 khusus peserta sesi */
         get: operations["getICEServers"];
         put?: never;
         post?: never;
@@ -1168,6 +1168,7 @@ export interface components {
             payment_type?: string;
             transaction_time?: string;
             transaction_status: string;
+            fraud_status?: string;
             status_code: string;
             signature_key: string;
         };
@@ -1635,6 +1636,43 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["UnauthorizedError"];
+            403: components["responses"]["ForbiddenError"];
+            /** @description Batas laju unggah berkas terlampaui */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getProtectedUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Konten biner berkas dengan header isolasi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["UnauthorizedError"];
+            403: components["responses"]["ForbiddenError"];
+            404: components["responses"]["NotFoundError"];
         };
     };
     registerPatient: {
@@ -2107,36 +2145,6 @@ export interface operations {
             401: components["responses"]["UnauthorizedError"];
         };
     };
-    createSnapToken: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Kunci idempotensi opsional dari klien untuk mencegah pemrosesan ganda saat percobaan ulang. */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSnapTokenRequest"];
-            };
-        };
-        responses: {
-            /** @description Token pembayaran diterbitkan */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessEnvelope"] & {
-                        data?: components["schemas"]["PaymentDetails"];
-                    };
-                };
-            };
-            422: components["responses"]["ValidationError"];
-        };
-    };
     listPayments: {
         parameters: {
             query?: {
@@ -2308,7 +2316,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -2325,6 +2335,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["UnauthorizedError"];
+            403: components["responses"]["ForbiddenError"];
+            409: components["responses"]["ConflictError"];
         };
     };
     getConsultationByID: {

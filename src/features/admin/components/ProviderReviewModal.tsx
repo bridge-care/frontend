@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Textarea } from '@/components/ui/Textarea';
+import { openAuthorizedDocument, useAuthorizedFileUrl } from '@/lib/authorizedFile';
+import { isSafeUploadPath } from '@/lib/safeUrl';
 import type { AdminProviderItem } from '../types';
 
 interface ProviderReviewModalProps {
@@ -17,8 +19,49 @@ interface ProviderReviewModalProps {
   ) => void;
 }
 
-function isImageUrl(url: string): boolean {
-  return /\.(png|jpe?g|webp)$/i.test(url);
+function CredentialPreview({
+  label,
+  url,
+  alt,
+  onOpenError,
+}: {
+  label: string;
+  url?: string | null;
+  alt: string;
+  onOpenError: (message: string) => void;
+}) {
+  const safe = isSafeUploadPath(url);
+  const { objectUrl, mimeType } = useAuthorizedFileUrl(safe ? url : null);
+
+  if (!url) {
+    return <span className="text-text-muted">Belum diunggah</span>;
+  }
+  if (!safe) {
+    return <span className="text-danger-600">Tautan dokumen tidak valid</span>;
+  }
+
+  return (
+    <>
+      {objectUrl && mimeType?.startsWith('image/') && (
+        <img
+          src={objectUrl}
+          alt={alt}
+          className="max-h-32 w-full object-contain rounded bg-surface-bg"
+        />
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          void openAuthorizedDocument(url).catch(() => {
+            onOpenError(`Gagal membuka ${label.toLowerCase()}.`);
+          });
+        }}
+        className="inline-flex items-center gap-1 text-primary-600 hover:underline"
+      >
+        <ExternalLink className="w-3.5 h-3.5" /> {label}
+      </button>
+    </>
+  );
 }
 
 export function ProviderReviewModal({
@@ -28,6 +71,7 @@ export function ProviderReviewModal({
   onVerify,
 }: ProviderReviewModalProps) {
   const [rejectionReason, setRejectionReason] = useState('');
+  const [fileError, setFileError] = useState('');
 
   if (!provider) return null;
 
@@ -64,55 +108,31 @@ export function ProviderReviewModal({
           </div>
         </div>
 
+        {fileError && (
+          <p className="text-[11px] text-danger-600" role="alert">
+            {fileError}
+          </p>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="p-3 rounded-control border border-surface-border space-y-2">
             <span className="font-semibold block">Dokumen STR</span>
-            {provider.str_document_url ? (
-              <>
-                {isImageUrl(provider.str_document_url) && (
-                  <img
-                    src={provider.str_document_url}
-                    alt={`Dokumen STR ${provider.full_name}`}
-                    className="max-h-32 w-full object-contain rounded bg-surface-bg"
-                  />
-                )}
-                <a
-                  href={provider.str_document_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-primary-600 hover:underline"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" /> Buka Berkas STR
-                </a>
-              </>
-            ) : (
-              <span className="text-text-muted">Belum diunggah</span>
-            )}
+            <CredentialPreview
+              label="Buka Berkas STR"
+              url={provider.str_document_url}
+              alt={`Dokumen STR ${provider.full_name}`}
+              onOpenError={setFileError}
+            />
           </div>
 
           <div className="p-3 rounded-control border border-surface-border space-y-2">
             <span className="font-semibold block">Dokumen SIP</span>
-            {provider.sip_document_url ? (
-              <>
-                {isImageUrl(provider.sip_document_url) && (
-                  <img
-                    src={provider.sip_document_url}
-                    alt={`Dokumen SIP ${provider.full_name}`}
-                    className="max-h-32 w-full object-contain rounded bg-surface-bg"
-                  />
-                )}
-                <a
-                  href={provider.sip_document_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-primary-600 hover:underline"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" /> Buka Berkas SIP
-                </a>
-              </>
-            ) : (
-              <span className="text-text-muted">Belum diunggah</span>
-            )}
+            <CredentialPreview
+              label="Buka Berkas SIP"
+              url={provider.sip_document_url}
+              alt={`Dokumen SIP ${provider.full_name}`}
+              onOpenError={setFileError}
+            />
           </div>
         </div>
 

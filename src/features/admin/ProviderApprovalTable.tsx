@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Select } from '@/components/ui/Select';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import { listAdminProviders, verifyAdminProvider } from './api';
 import { AdminNavTabs } from './components/AdminNavTabs';
 import { ProviderReviewModal } from './components/ProviderReviewModal';
@@ -28,6 +29,7 @@ const roleFilterOptions = [
 
 export function ProviderApprovalTable() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [roleFilter, setRoleFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -40,7 +42,7 @@ export function ProviderApprovalTable() {
   } | null>(null);
 
   const providersQuery = useQuery({
-    queryKey: ['adminProviders', statusFilter, roleFilter, page],
+    queryKey: ['adminProviders', userId, statusFilter, roleFilter, page],
     queryFn: () =>
       listAdminProviders({
         verification_status: statusFilter || undefined,

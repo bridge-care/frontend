@@ -17,7 +17,7 @@ export function ProfileMedicalRecordPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['myProfile'],
+    queryKey: ['myProfile', user?.id ?? null],
     queryFn: fetchMyProfile,
   });
 

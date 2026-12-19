@@ -10,6 +10,8 @@ interface UseWebRTCOptions {
   enabled?: boolean;
 }
 
+const MAX_PENDING_ICE_CANDIDATES = 100;
+
 export function useWebRTC({
   consultationId,
   sendSignal,
@@ -17,7 +19,7 @@ export function useWebRTC({
   enabled = true,
 }: UseWebRTCOptions) {
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
-  const iceServers = useIceServers();
+  const iceServers = useIceServers(consultationId, enabled);
   const {
     localStream,
     localStreamRef,
@@ -32,6 +34,11 @@ export function useWebRTC({
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const enabledRef = useRef(enabled);
+
+  useEffect(() => {
+    enabledRef.current = enabled;
+  }, [enabled]);
 
   const setupPeerConnection = useCallback(
     (stream: MediaStream | null) => {
@@ -73,9 +80,10 @@ export function useWebRTC({
   }, []);
 
   const initiateOffer = useCallback(async () => {
-    if (!isOfferInitiator) return;
+    if (!isOfferInitiator || !enabledRef.current) return;
     let stream = localStreamRef.current;
     if (!stream) stream = await initLocalMedia();
+    if (!enabledRef.current) return;
     const pc = setupPeerConnection(stream);
     try {
       const offer = await pc.createOffer();
@@ -95,9 +103,13 @@ export function useWebRTC({
 
   const handleRemoteSignal = useCallback(
     async (signal: WebRTCSignalData) => {
+      if (!enabledRef.current) return;
+      if (signal.consultation_id && signal.consultation_id !== consultationId) return;
+
       let pc = pcRef.current;
       if (!pc) {
         const stream = localStreamRef.current || (await initLocalMedia());
+        if (!enabledRef.current) return;
         pc = setupPeerConnection(stream);
       }
 
@@ -121,7 +133,9 @@ export function useWebRTC({
           await flushPendingCandidates(pc);
         } else if (signal.type === 'CANDIDATE' && signal.candidate) {
           if (!pc.remoteDescription) {
-            pendingCandidatesRef.current.push(signal.candidate);
+            if (pendingCandidatesRef.current.length < MAX_PENDING_ICE_CANDIDATES) {
+              pendingCandidatesRef.current.push(signal.candidate);
+            }
             return;
           }
           await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
@@ -151,7 +165,11 @@ export function useWebRTC({
     return () => {
       cancelled = true;
       stopLocalMedia();
-      if (pcRef.current) pcRef.current.close();
+      pendingCandidatesRef.current = [];
+      if (pcRef.current) {
+        pcRef.current.close();
+        pcRef.current = null;
+      }
     };
   }, [enabled, initLocalMedia, stopLocalMedia]);
 

@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import { listBookings, updateBookingStatus } from './api';
 import { BookingSummaryModal } from './BookingSummaryModal';
@@ -24,6 +25,7 @@ const statusFilterOptions = [
 
 export function ProviderOrderConsole() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [actionError, setActionError] = useState<{
@@ -34,7 +36,7 @@ export function ProviderOrderConsole() {
   const [summaryTarget, setSummaryTarget] = useState<HomeCareBookingRecord | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['providerBookings', statusFilter, page],
+    queryKey: ['providerBookings', userId, statusFilter, page],
     queryFn: () => listBookings({ status: statusFilter || undefined, page, limit: 10 }),
   });
 

@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/authStore';
 import { ApiError } from './apiClient';
 
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 403, 404, 409, 422]);
@@ -27,4 +28,14 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
+});
+
+let lastUserId: string | null = useAuthStore.getState().user?.id ?? null;
+
+useAuthStore.subscribe((state) => {
+  const nextUserId = state.user?.id ?? null;
+  if (lastUserId !== null && lastUserId !== nextUserId) {
+    queryClient.clear();
+  }
+  lastUserId = nextUserId;
 });

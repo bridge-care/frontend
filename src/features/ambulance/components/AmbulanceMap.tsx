@@ -34,6 +34,12 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function createSafePopupElement(text: string): HTMLElement {
+  const el = document.createElement('span');
+  el.textContent = text;
+  return el;
+}
+
 function createPinIcon(text: string, bgHex: string): L.DivIcon {
   const safeText = escapeHtml(text);
   return L.divIcon({
@@ -114,7 +120,9 @@ export function AmbulanceMap({
       const marker = L.marker([pickupLocation.latitude, pickupLocation.longitude], {
         icon: createPinIcon('Jemput', '#dc2626'),
       });
-      marker.bindPopup(pickupLocation.label || 'Titik Jemput Pasien');
+      marker.bindPopup(
+        createSafePopupElement(pickupLocation.label || 'Titik Jemput Pasien')
+      );
       marker.addTo(group);
     }
 
@@ -122,7 +130,9 @@ export function AmbulanceMap({
       const marker = L.marker([hospitalLocation.latitude, hospitalLocation.longitude], {
         icon: createPinIcon('RS', '#059669'),
       });
-      marker.bindPopup(hospitalLocation.label || 'Rumah Sakit Tujuan');
+      marker.bindPopup(
+        createSafePopupElement(hospitalLocation.label || 'Rumah Sakit Tujuan')
+      );
       marker.addTo(group);
     }
 
@@ -130,7 +140,11 @@ export function AmbulanceMap({
       const marker = L.marker([fleet.latitude, fleet.longitude], {
         icon: createPinIcon(fleet.label, '#0f172a'),
       });
-      marker.bindPopup(`${fleet.label}${fleet.status ? ` (${fleet.status})` : ''}`);
+      marker.bindPopup(
+        createSafePopupElement(
+          `${fleet.label}${fleet.status ? ` (${fleet.status})` : ''}`
+        )
+      );
       marker.addTo(group);
     }
   }, [coveragePolygon, fleets, hospitalLocation, pickupLocation]);

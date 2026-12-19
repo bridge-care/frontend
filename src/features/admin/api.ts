@@ -39,7 +39,7 @@ export function verifyAdminProvider(
   payload: VerifyProviderPayload
 ): Promise<AdminProviderItem> {
   return apiClient.patch<AdminProviderItem>(
-    `/api/v1/admin/providers/${providerId}/verify`,
+    `/api/v1/admin/providers/${encodeURIComponent(providerId)}/verify`,
     payload
   );
 }
@@ -58,11 +58,14 @@ export function updateAdminService(
   id: string,
   payload: AdminUpsertServicePayload
 ): Promise<ServiceCatalogItem> {
-  return apiClient.put<ServiceCatalogItem>(`/api/v1/admin/services/${id}`, payload);
+  return apiClient.put<ServiceCatalogItem>(
+    `/api/v1/admin/services/${encodeURIComponent(id)}`,
+    payload
+  );
 }
 
 export function deactivateAdminService(id: string): Promise<unknown> {
-  return apiClient.delete(`/api/v1/admin/services/${id}`);
+  return apiClient.delete(`/api/v1/admin/services/${encodeURIComponent(id)}`);
 }
 
 export function listAdminFleets(): Promise<AmbulanceFleetStatus[]> {
@@ -79,11 +82,14 @@ export function updateAdminFleet(
   id: string,
   payload: AdminUpdateFleetPayload
 ): Promise<AmbulanceFleetStatus> {
-  return apiClient.put<AmbulanceFleetStatus>(`/api/v1/admin/fleets/${id}`, payload);
+  return apiClient.put<AmbulanceFleetStatus>(
+    `/api/v1/admin/fleets/${encodeURIComponent(id)}`,
+    payload
+  );
 }
 
 export function deactivateAdminFleet(id: string): Promise<unknown> {
-  return apiClient.delete(`/api/v1/admin/fleets/${id}`);
+  return apiClient.delete(`/api/v1/admin/fleets/${encodeURIComponent(id)}`);
 }
 
 export function listLedgerEntries(params: {

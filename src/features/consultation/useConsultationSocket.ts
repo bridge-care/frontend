@@ -4,6 +4,7 @@ import type { ChatMessage, WebRTCSignalData } from './types';
 
 interface UseConsultationSocketOptions {
   consultationId: string;
+  enabled?: boolean;
   onMessageReceived?: (msg: ChatMessage) => void;
   onSignalReceived?: (signal: WebRTCSignalData) => void;
   onSessionEngaged?: (data: {
@@ -19,6 +20,7 @@ const MAX_RECONNECT_ATTEMPTS = 3;
 
 export function useConsultationSocket({
   consultationId,
+  enabled = true,
   onMessageReceived,
   onSignalReceived,
   onSessionEngaged,
@@ -57,7 +59,7 @@ export function useConsultationSocket({
   }, []);
 
   useEffect(() => {
-    if (!consultationId) return;
+    if (!consultationId || !enabled) return;
     let disposed = false;
     let attemptCount = 0;
     normalClosedRef.current = false;
@@ -65,7 +67,7 @@ export function useConsultationSocket({
     const connectSocket = async () => {
       try {
         const ticketRes = await apiClient.post<{ ticket: string }>(
-          `/api/v1/consultations/${consultationId}/ws-ticket`
+          `/api/v1/consultations/${encodeURIComponent(consultationId)}/ws-ticket`
         );
         if (disposed) return;
 
@@ -166,7 +168,7 @@ export function useConsultationSocket({
         wsRef.current.close(1000, 'Component unmounted');
       }
     };
-  }, [consultationId]);
+  }, [consultationId, enabled]);
 
   return { isConnected, isReconnecting, reconnectAttempt, error, sendEvent };
 }

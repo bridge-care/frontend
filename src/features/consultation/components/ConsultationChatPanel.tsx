@@ -3,7 +3,34 @@ import { Download, Paperclip, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { uploadMedicalDocument } from '@/features/auth/api';
 import { ApiError } from '@/lib/apiClient';
+import { openAuthorizedDocument, useAuthorizedFileUrl } from '@/lib/authorizedFile';
+import { isSafeUploadPath } from '@/lib/safeUrl';
 import type { ChatMessage } from '../types';
+
+const ALLOWED_CHAT_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/jpg',
+];
+const ALLOWED_CHAT_EXTENSIONS = /\.(pdf|jpe?g|png)$/i;
+const MAX_CHAT_FILE_BYTES = 5 * 1024 * 1024;
+
+function AuthorizedChatImage({ fileUrl, alt }: { fileUrl: string; alt: string }) {
+  const { objectUrl, error } = useAuthorizedFileUrl(fileUrl);
+  if (error || !objectUrl) {
+    return (
+      <div className="mb-2 rounded border border-black/10 p-2 text-[11px] opacity-80">
+        {error || 'Memuat gambar...'}
+      </div>
+    );
+  }
+  return (
+    <div className="mb-2 rounded overflow-hidden border border-black/10">
+      <img src={objectUrl} alt={alt} className="max-h-48 w-full object-cover" />
+    </div>
+  );
+}
 
 interface ConsultationChatPanelProps {
   messages: ChatMessage[];
@@ -42,6 +69,19 @@ export function ConsultationChatPanel({
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file || isSessionEnded) return;
+    if (file.size > MAX_CHAT_FILE_BYTES) {
+      setUploadError('Ukuran lampiran melebihi batas maksimal 5MB.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (
+      !ALLOWED_CHAT_MIME_TYPES.includes(file.type) ||
+      !ALLOWED_CHAT_EXTENSIONS.test(file.name)
+    ) {
+      setUploadError('Format lampiran harus PDF, JPG, atau PNG.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
     setIsUploading(true);
     setUploadError('');
     try {
@@ -90,26 +130,25 @@ export function ConsultationChatPanel({
                       : 'bg-surface-bg border border-surface-border text-text-main rounded-bl-none'
                   }`}
                 >
-                  {m.message_type === 'IMAGE' && fileUrl && (
-                    <div className="mb-2 rounded overflow-hidden border border-black/10">
-                      <img
-                        src={fileUrl}
-                        alt={m.content}
-                        className="max-h-48 w-full object-cover"
-                      />
-                    </div>
+                  {m.message_type === 'IMAGE' && fileUrl && isSafeUploadPath(fileUrl) && (
+                    <AuthorizedChatImage fileUrl={fileUrl} alt={m.content} />
                   )}
-                  {m.message_type === 'DOCUMENT' && fileUrl && (
-                    <a
-                      href={fileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-2 p-2 bg-black/10 rounded mb-1 text-[11px] underline"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>{m.content}</span>
-                    </a>
-                  )}
+                  {m.message_type === 'DOCUMENT' &&
+                    fileUrl &&
+                    isSafeUploadPath(fileUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void openAuthorizedDocument(fileUrl).catch(() => {
+                            setUploadError('Gagal membuka lampiran konsultasi.');
+                          });
+                        }}
+                        className="flex items-center gap-2 p-2 bg-black/10 rounded mb-1 text-[11px] underline text-left"
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" />
+                        <span>{m.content}</span>
+                      </button>
+                    )}
                   <p className="whitespace-pre-wrap">{m.content}</p>
                 </div>
                 <span className="text-[10px] text-text-muted mt-1 px-1">
@@ -133,6 +172,7 @@ export function ConsultationChatPanel({
         )}
         <input
           type="file"
+          accept=".pdf,image/jpeg,image/png"
           aria-label="Unggah lampiran obrolan"
           ref={fileInputRef}
           onChange={(e) => void handleFileChange(e)}

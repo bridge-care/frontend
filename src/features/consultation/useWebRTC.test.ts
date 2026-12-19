@@ -89,7 +89,9 @@ describe('useWebRTC Hook', () => {
     );
 
     await waitFor(() => {
-      expect(apiClient.get).toHaveBeenCalledWith('/api/v1/consultations/ice-servers');
+      expect(apiClient.get).toHaveBeenCalledWith(
+        '/api/v1/consultations/cons-webrtc-1/ice-servers'
+      );
     });
 
     await act(async () => {
@@ -146,5 +148,29 @@ describe('useWebRTC Hook', () => {
       type: 'OFFER',
       sdp: 'sdp-offer',
     });
+  });
+
+  it('ignores OFFER signal when enabled is false without calling getUserMedia', async () => {
+    const sendSignal = vi.fn();
+    const { result } = renderHook(() =>
+      useWebRTC({
+        consultationId: 'cons-webrtc-disabled',
+        sendSignal,
+        isOfferInitiator: false,
+        enabled: false,
+      })
+    );
+
+    await act(async () => {
+      await result.current.handleRemoteSignal({
+        consultation_id: 'cons-webrtc-disabled',
+        type: 'OFFER',
+        sdp: 'remote-offer-sdp',
+      });
+    });
+
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(sendSignal).not.toHaveBeenCalled();
+    expect(apiClient.get).not.toHaveBeenCalled();
   });
 });

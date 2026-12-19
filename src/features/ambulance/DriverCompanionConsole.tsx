@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import {
   listAmbulanceRequests,
@@ -26,11 +27,11 @@ const NEXT_STAGE: Record<string, { nextStatus: string; label: string }> = {
     nextStatus: 'ARRIVED_HOSPITAL',
     label: 'Tiba di Rumah Sakit',
   },
-  ARRIVED_HOSPITAL: { nextStatus: 'COMPLETED', label: 'Selesaikan Penugasan' },
 };
 
 export function DriverCompanionConsole() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [simIndex, setSimIndex] = useState(0);
   const [lat, setLat] = useState(String(JAKARTA_SIMULATOR_ROUTE[0][0]));
   const [lng, setLng] = useState(String(JAKARTA_SIMULATOR_ROUTE[0][1]));
@@ -43,7 +44,7 @@ export function DriverCompanionConsole() {
   } | null>(null);
 
   const requestsQuery = useQuery({
-    queryKey: ['driverAmbulanceRequests'],
+    queryKey: ['driverAmbulanceRequests', userId],
     queryFn: () => listAmbulanceRequests({ limit: 10 }),
   });
 
@@ -242,6 +243,18 @@ export function DriverCompanionConsole() {
                 Telemetri terakhir terkirim:{' '}
                 {new Date(lastSentAt).toLocaleTimeString('id-ID')}
               </p>
+            )}
+
+            {activeTask.status === 'ARRIVED_HOSPITAL' && (
+              <div className="pt-3 border-t border-surface-border">
+                <div className="p-3 rounded-control bg-warning-50 border border-warning-200 text-warning-800 space-y-1">
+                  <p className="font-semibold">Menunggu Pelunasan Tagihan Pasien</p>
+                  <p>
+                    Penugasan selesai otomatis setelah pembayaran terverifikasi oleh
+                    Midtrans.
+                  </p>
+                </div>
+              </div>
             )}
 
             {nextAction && (

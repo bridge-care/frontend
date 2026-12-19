@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Modal } from '@/components/ui/Modal';
 import type { BookingCreatedResult } from '@/features/booking/types';
+import { isSafeMidtransRedirectUrl } from '@/lib/safeUrl';
 import { DevWebhookSimulator } from './DevWebhookSimulator';
 import { PaymentSummaryBox } from './PaymentSummaryBox';
 import { loadMidtransSnap } from './snapLoader';
@@ -76,8 +77,12 @@ export function PaymentModal({
         }
       }
 
-      if (item.redirect_url) {
+      if (item.redirect_url && isSafeMidtransRedirectUrl(item.redirect_url)) {
         window.open(item.redirect_url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (item.redirect_url) {
+        setErrorMessage('Tautan pembayaran Midtrans tidak valid.');
         return;
       }
       setErrorMessage('Token dan tautan pembayaran Midtrans tidak tersedia.');
@@ -130,7 +135,7 @@ export function PaymentModal({
             Bayar via Midtrans Snap
           </Button>
 
-          {item.redirect_url && (
+          {item.redirect_url && isSafeMidtransRedirectUrl(item.redirect_url) && (
             <Button
               type="button"
               variant="outline"

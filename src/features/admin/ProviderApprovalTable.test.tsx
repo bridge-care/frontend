@@ -4,12 +4,23 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/apiClient';
+import { openAuthorizedDocument } from '@/lib/authorizedFile';
 import { ProviderApprovalTable } from './ProviderApprovalTable';
 import { listAdminProviders, verifyAdminProvider } from './api';
 
 vi.mock('./api', () => ({
   listAdminProviders: vi.fn(),
   verifyAdminProvider: vi.fn(),
+}));
+
+vi.mock('@/lib/authorizedFile', () => ({
+  useAuthorizedFileUrl: () => ({
+    objectUrl: null,
+    mimeType: null,
+    isLoading: false,
+    error: null,
+  }),
+  openAuthorizedDocument: vi.fn().mockResolvedValue(undefined),
 }));
 
 function renderWithClient(ui: React.ReactElement) {
@@ -33,8 +44,8 @@ const sampleProvider = {
   specialization: 'Perawatan Luka',
   str_number: 'STR-2026-001',
   sip_number: 'SIP-2026-009',
-  str_document_url: '/uploads/str/dewi.pdf',
-  sip_document_url: '/uploads/sip/dewi.pdf',
+  str_document_url: '/api/v1/uploads/22222222-2222-4222-8222-222222222222',
+  sip_document_url: '/api/v1/uploads/33333333-3333-4333-8333-333333333333',
   hourly_rate: 150000,
   rating: 4.8,
   total_reviews: 12,
@@ -73,9 +84,9 @@ describe('ProviderApprovalTable', () => {
     const reviewDialog = within(await screen.findByRole('dialog'));
     expect(reviewDialog.getByText('STR-2026-001')).toBeInTheDocument();
     expect(reviewDialog.getByText('SIP-2026-009')).toBeInTheDocument();
-    expect(reviewDialog.getByRole('link', { name: /Buka Berkas STR/i })).toHaveAttribute(
-      'href',
-      '/uploads/str/dewi.pdf'
+    await user.click(reviewDialog.getByRole('button', { name: /Buka Berkas STR/i }));
+    expect(openAuthorizedDocument).toHaveBeenCalledWith(
+      '/api/v1/uploads/22222222-2222-4222-8222-222222222222'
     );
 
     await user.click(reviewDialog.getByRole('button', { name: /Setujui & Verifikasi/i }));

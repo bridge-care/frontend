@@ -1,6 +1,8 @@
 import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { FileUpload } from '@/components/ui/FileUpload';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { openAuthorizedDocument } from '@/lib/authorizedFile';
+import { isSafeUploadPath } from '@/lib/safeUrl';
 import type { ProviderProfileData } from './types';
 
 interface ProviderCredentialSectionProps {
@@ -36,15 +38,14 @@ export function ProviderCredentialSection({
           <span className="font-mono font-semibold text-text-main">
             {provider.str_number}
           </span>
-          {strDocUrl && (
-            <a
-              href={strDocUrl}
-              target="_blank"
-              rel="noreferrer"
+          {strDocUrl && isSafeUploadPath(strDocUrl) && (
+            <button
+              type="button"
+              onClick={() => void openAuthorizedDocument(strDocUrl)}
               className="inline-flex items-center gap-1 mt-1 text-primary-600 hover:underline"
             >
               <ExternalLink className="w-3 h-3" /> Lihat Berkas STR
-            </a>
+            </button>
           )}
         </div>
 
@@ -53,15 +54,14 @@ export function ProviderCredentialSection({
           <span className="font-mono font-semibold text-text-main">
             {provider.sip_number || '-'}
           </span>
-          {sipDocUrl && (
-            <a
-              href={sipDocUrl}
-              target="_blank"
-              rel="noreferrer"
+          {sipDocUrl && isSafeUploadPath(sipDocUrl) && (
+            <button
+              type="button"
+              onClick={() => void openAuthorizedDocument(sipDocUrl)}
               className="inline-flex items-center gap-1 mt-1 text-primary-600 hover:underline"
             >
               <ExternalLink className="w-3 h-3" /> Lihat Berkas SIP
-            </a>
+            </button>
           )}
         </div>
       </div>

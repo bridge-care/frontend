@@ -76,7 +76,7 @@ describe('StatCard, StatusBadge, and PaymentModal branches', () => {
             reference_code: 'BK-SNAP',
             total_amount: 150000,
             snap_token: 'snap-token-ok',
-            redirect_url: 'https://sandbox.midtrans.com/pay/1',
+            redirect_url: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/1',
             service_type: 'BOOKING',
             initial_status: 'PENDING_PAYMENT',
           }}

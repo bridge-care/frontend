@@ -67,7 +67,7 @@ export function useFileUpload({
         return;
       }
       if (
-        !ALLOWED_MIME_TYPES.includes(file.type) &&
+        !ALLOWED_MIME_TYPES.includes(file.type) ||
         !ALLOWED_EXTENSION_PATTERN.test(file.name)
       ) {
         setErrorMessage(

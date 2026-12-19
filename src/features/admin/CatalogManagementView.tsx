@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { ServiceCatalogItem } from '@/features/booking/types';
 import { ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import {
   createAdminService,
   deactivateAdminService,
@@ -19,6 +20,7 @@ import type { AdminUpsertServicePayload } from './types';
 
 export function CatalogManagementView() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ServiceCatalogItem | null>(null);
   const [actionError, setActionError] = useState<{
@@ -27,7 +29,7 @@ export function CatalogManagementView() {
   } | null>(null);
 
   const servicesQuery = useQuery({
-    queryKey: ['adminServices'],
+    queryKey: ['adminServices', userId],
     queryFn: listAdminServices,
   });
 

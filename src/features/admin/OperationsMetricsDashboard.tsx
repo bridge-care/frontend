@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/authStore';
 import {
   Activity,
   CalendarCheck,
@@ -51,14 +52,15 @@ export function OperationsMetricsDashboard() {
   const [cursorStack, setCursorStack] = useState<string[]>(['']);
 
   const currentCursor = cursorStack[cursorStack.length - 1] || '';
+  const userId = useAuthStore((state) => state.user?.id ?? null);
 
   const metricsQuery = useQuery({
-    queryKey: ['adminMetrics'],
+    queryKey: ['adminMetrics', userId],
     queryFn: getOperationalMetrics,
   });
 
   const auditQuery = useQuery({
-    queryKey: ['adminAuditLogs', entityType, currentCursor],
+    queryKey: ['adminAuditLogs', userId, entityType, currentCursor],
     queryFn: () =>
       listAuditLogs({
         entity_type: entityType || undefined,

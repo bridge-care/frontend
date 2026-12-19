@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/Select';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ApiError } from '@/lib/apiClient';
 import { useIdempotentMutation } from '@/lib/idempotency';
+import { useAuthStore } from '@/stores/authStore';
 import { listLedgerEntries, processManualRefund } from './api';
 import { AdminNavTabs } from './components/AdminNavTabs';
 import { RefundProcessModal } from './components/RefundProcessModal';
@@ -34,9 +35,10 @@ export function FinancialAuditLedger() {
   } | null>(null);
 
   const currentCursor = cursorStack[cursorStack.length - 1] || '';
+  const userId = useAuthStore((state) => state.user?.id ?? null);
 
   const ledgerQuery = useQuery({
-    queryKey: ['adminLedger', orderFilter, entryType, currentCursor],
+    queryKey: ['adminLedger', userId, orderFilter, entryType, currentCursor],
     queryFn: () =>
       listLedgerEntries({
         order_id: orderFilter.trim() || undefined,

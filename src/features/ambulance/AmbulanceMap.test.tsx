@@ -6,6 +6,7 @@ const {
   mockRemove,
   mockOn,
   mockDivIcon,
+  mockBindPopup,
   mockMarker,
   mockPolygon,
   mockTileLayer,
@@ -45,6 +46,7 @@ const {
     mockRemove,
     mockOn,
     mockDivIcon,
+    mockBindPopup,
     mockMarker,
     mockPolygon,
     mockTileLayer,
@@ -105,6 +107,14 @@ describe('AmbulanceMap', () => {
     );
     expect(escapedCall?.[0].html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(escapedCall?.[0].html).not.toContain('<img');
+
+    expect(mockBindPopup).toHaveBeenCalledTimes(3);
+    for (const [arg] of mockBindPopup.mock.calls) {
+      expect(arg).toBeInstanceOf(HTMLElement);
+      expect((arg as HTMLElement).children).toHaveLength(0);
+    }
+    const fleetPopupEl = mockBindPopup.mock.calls[2][0] as HTMLElement;
+    expect(fleetPopupEl.textContent).toContain('<img src=x onerror=alert(1)> B 1234');
 
     const clickCall = mockOn.mock.calls.find(([eventName]) => eventName === 'click');
     expect(clickCall).toBeDefined();

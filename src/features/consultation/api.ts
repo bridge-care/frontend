@@ -15,11 +15,15 @@ export function listMyConsultations(): Promise<ConsultationDetail[]> {
 }
 
 export function getConsultationById(id: string): Promise<ConsultationDetail> {
-  return apiClient.get<ConsultationDetail>(`/api/v1/consultations/${id}`);
+  return apiClient.get<ConsultationDetail>(
+    `/api/v1/consultations/${encodeURIComponent(id)}`
+  );
 }
 
 export function listConsultationMessages(id: string): Promise<ChatMessage[]> {
-  return apiClient.get<ChatMessage[]>(`/api/v1/consultations/${id}/messages`);
+  return apiClient.get<ChatMessage[]>(
+    `/api/v1/consultations/${encodeURIComponent(id)}/messages`
+  );
 }
 
 export function createConsultation(
@@ -32,7 +36,7 @@ export function createConsultation(
 }
 
 export function endConsultationEarly(id: string): Promise<unknown> {
-  return apiClient.post(`/api/v1/consultations/${id}/end`);
+  return apiClient.post(`/api/v1/consultations/${encodeURIComponent(id)}/end`);
 }
 
 export function fileConsultationSummary(
@@ -42,7 +46,10 @@ export function fileConsultationSummary(
     prescription_data: PrescriptionData | null;
   }
 ): Promise<unknown> {
-  return apiClient.post(`/api/v1/consultations/${id}/summary`, payload);
+  return apiClient.post(
+    `/api/v1/consultations/${encodeURIComponent(id)}/summary`,
+    payload
+  );
 }
 
 export function getDoctorSchedules(
@@ -51,7 +58,7 @@ export function getDoctorSchedules(
 ): Promise<DoctorScheduleItem[]> {
   const qs = date ? `?date=${encodeURIComponent(date)}` : '';
   return apiClient.get<DoctorScheduleItem[]>(
-    `/api/v1/doctors/${doctorId}/schedules${qs}`
+    `/api/v1/doctors/${encodeURIComponent(doctorId)}/schedules${qs}`
   );
 }
 
@@ -63,8 +70,10 @@ export function upsertMyDoctorSchedules(
   });
 }
 
-export function getIceServers(): Promise<ICEServerConfig[]> {
-  return apiClient.get<ICEServerConfig[]>('/api/v1/consultations/ice-servers');
+export function getIceServers(consultationId: string): Promise<ICEServerConfig[]> {
+  return apiClient.get<ICEServerConfig[]>(
+    `/api/v1/consultations/${encodeURIComponent(consultationId)}/ice-servers`
+  );
 }
 
 export function requestConsultationWsTicket(
@@ -74,5 +83,5 @@ export function requestConsultationWsTicket(
     ticket: string;
     ws_endpoint?: string;
     expires_in_seconds?: number;
-  }>(`/api/v1/consultations/${consultationId}/ws-ticket`);
+  }>(`/api/v1/consultations/${encodeURIComponent(consultationId)}/ws-ticket`);
 }

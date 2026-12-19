@@ -32,7 +32,35 @@ function readServerKeyFromBackendEnv(): string {
   return '';
 }
 
-function midtransDevWebhookPlugin(proxyTarget: string): Plugin {
+function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  return normalized === '127.0.0.1' || normalized === 'localhost' || normalized === '::1';
+}
+
+function isAllowedDevOrigin(
+  origin: string | undefined,
+  host: string,
+  port: number
+): boolean {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+    const allowedHosts = new Set(['127.0.0.1', 'localhost', host.trim().toLowerCase()]);
+    const originPort = parsed.port || (parsed.protocol === 'https:' ? '443' : '80');
+    return allowedHosts.has(parsed.hostname.toLowerCase()) && originPort === String(port);
+  } catch {
+    return false;
+  }
+}
+
+function midtransDevWebhookPlugin(
+  proxyTarget: string,
+  devHost: string,
+  devPort: number
+): Plugin {
   return {
     name: 'bridgecare-dev-midtrans-webhook',
     configureServer(server) {
@@ -49,16 +77,62 @@ function midtransDevWebhookPlugin(proxyTarget: string): Plugin {
           return;
         }
 
+        const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
+        if (!contentType.startsWith('application/json')) {
+          res.statusCode = 415;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(
+            JSON.stringify({
+              success: false,
+              error: {
+                code: 'UNSUPPORTED_MEDIA_TYPE',
+                message: 'Content-Type wajib application/json',
+              },
+            })
+          );
+          return;
+        }
+
+        if (!isAllowedDevOrigin(req.headers.origin, devHost, devPort)) {
+          res.statusCode = 403;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(
+            JSON.stringify({
+              success: false,
+              error: { code: 'FORBIDDEN_ORIGIN', message: 'Origin tidak diizinkan' },
+            })
+          );
+          return;
+        }
+
         const chunks: Buffer[] = [];
         let totalBytes = 0;
+        let payloadTooLarge = false;
         req.on('data', (chunk: Buffer) => {
           totalBytes += chunk.length;
-          if (totalBytes <= 65536) {
-            chunks.push(chunk);
+          if (totalBytes > 65536) {
+            payloadTooLarge = true;
+            chunks.length = 0;
+            return;
           }
+          chunks.push(chunk);
         });
 
         req.on('end', async () => {
+          if (payloadTooLarge) {
+            res.statusCode = 413;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(
+              JSON.stringify({
+                success: false,
+                error: {
+                  code: 'PAYLOAD_TOO_LARGE',
+                  message: 'Ukuran payload melebihi 64KB',
+                },
+              })
+            );
+            return;
+          }
           try {
             const rawBody = Buffer.concat(chunks).toString('utf8');
             const body = JSON.parse(rawBody || '{}') as Record<string, unknown>;
@@ -72,6 +146,20 @@ function midtransDevWebhookPlugin(proxyTarget: string): Plugin {
                   error: {
                     code: 'MISSING_SERVER_KEY',
                     message: 'MIDTRANS_SERVER_KEY belum dikonfigurasi pada backend/.env',
+                  },
+                })
+              );
+              return;
+            }
+            if (!serverKey.startsWith('SB-Mid-server-')) {
+              res.statusCode = 403;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(
+                JSON.stringify({
+                  success: false,
+                  error: {
+                    code: 'SANDBOX_KEY_REQUIRED',
+                    message: 'Simulator hanya mengizinkan kunci sandbox SB-Mid-server-',
                   },
                 })
               );
@@ -137,9 +225,18 @@ export default defineConfig(({ mode }) => {
     Number(process.env.VITE_HMR_CLIENT_PORT || env.VITE_HMR_CLIENT_PORT) || port;
   const proxyTarget =
     process.env.VITE_PROXY_TARGET || env.VITE_PROXY_TARGET || 'http://127.0.0.1:28480';
+  const webhookSimulatorEnabled =
+    (process.env.ENABLE_DEV_WEBHOOK_SIMULATOR || env.ENABLE_DEV_WEBHOOK_SIMULATOR) ===
+      'true' && isLoopbackHost(host);
 
   return {
-    plugins: [react(), tailwindcss(), midtransDevWebhookPlugin(proxyTarget)],
+    plugins: [
+      react(),
+      tailwindcss(),
+      ...(webhookSimulatorEnabled
+        ? [midtransDevWebhookPlugin(proxyTarget, host, port)]
+        : []),
+    ],
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
@@ -163,10 +260,6 @@ export default defineConfig(({ mode }) => {
         '/ws': {
           target: proxyTarget,
           ws: true,
-          changeOrigin: true,
-        },
-        '/uploads': {
-          target: proxyTarget,
           changeOrigin: true,
         },
         '/swagger': {
