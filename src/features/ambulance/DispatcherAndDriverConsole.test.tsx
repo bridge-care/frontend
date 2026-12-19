@@ -235,4 +235,41 @@ describe('DispatcherRadarConsole & DriverCompanionConsole', () => {
     renderWithClient(<DriverCompanionConsole />);
     expect(await screen.findByText('Gagal memuat tugas')).toBeInTheDocument();
   });
+
+  it('menyembunyikan tombol selesai saat status ARRIVED_HOSPITAL dan menunggu pelunasan', async () => {
+    vi.mocked(listAmbulanceRequests).mockResolvedValueOnce({
+      data: [
+        {
+          id: 'task-arrived',
+          request_code: 'AMB-ARR-1',
+          patient_id: 'pat-1',
+          status: 'ARRIVED_HOSPITAL',
+          pickup_address: 'Jl. Sudirman',
+          pickup_latitude: -6.21,
+          pickup_longitude: 106.82,
+          destination_hospital_name: 'RSCM',
+          assigned_fleet_id: 'flt-1',
+          total_fare: '210000',
+          created_at: '2026-12-01T10:00:00Z',
+          updated_at: '2026-12-01T10:20:00Z',
+        },
+      ],
+      meta: {
+        timestamp: '2026-12-01T10:20:00Z',
+        request_id: 'req-arr-1',
+        page: 1,
+        limit: 10,
+        total_records: 1,
+        total_pages: 1,
+      },
+    });
+
+    renderWithClient(<DriverCompanionConsole />);
+    expect(
+      await screen.findByText('Menunggu Pelunasan Tagihan Pasien')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Selesaikan Penugasan/i })
+    ).not.toBeInTheDocument();
+  });
 });

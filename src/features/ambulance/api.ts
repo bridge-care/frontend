@@ -38,7 +38,9 @@ export function listAmbulanceRequests(
 }
 
 export function getAmbulanceRequestDetail(id: string): Promise<AmbulanceRequestDetail> {
-  return apiClient.get<AmbulanceRequestDetail>(`/api/v1/ambulance/requests/${id}`);
+  return apiClient.get<AmbulanceRequestDetail>(
+    `/api/v1/ambulance/requests/${encodeURIComponent(id)}`
+  );
 }
 
 export function updateAmbulanceStatus(
@@ -46,7 +48,7 @@ export function updateAmbulanceStatus(
   status: string
 ): Promise<AmbulanceUpdateStatusResponse> {
   return apiClient.patch<AmbulanceUpdateStatusResponse>(
-    `/api/v1/ambulance/requests/${id}/status`,
+    `/api/v1/ambulance/requests/${encodeURIComponent(id)}/status`,
     { status }
   );
 }

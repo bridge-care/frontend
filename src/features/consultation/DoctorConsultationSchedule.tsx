@@ -45,7 +45,7 @@ export function DoctorConsultationSchedule({
   const [isPendingCreate, setIsPendingCreate] = useState(false);
 
   const consultationsQuery = useQuery<ConsultationDetail[]>({
-    queryKey: ['myConsultations'],
+    queryKey: ['myConsultations', user?.id ?? null],
     queryFn: listMyConsultations,
   });
 

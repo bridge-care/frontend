@@ -11,9 +11,9 @@
 - **Penyelesaian:** Hook WebSocket telekonsultasi menghentikan sambungan ulang saat menerima kode `1000` atau sinyal terminasi, memicu peralihan langsung ke ringkasan konsultasi, dan membatasi sambungan ulang berjeda eksponensial khusus untuk putus jaringan abnormal.
 
 ## ISSUE-F04: Simulator Webhook Midtrans Terisolasi pada Mode Pengembangan
-- **Status:** Aktif sesuai rancangan
+- **Status:** Aktif sesuai rancangan (opt-in)
 - **Deskripsi:** Endpoint callback Midtrans pada backend mewajibkan verifikasi tanda tangan hash SHA-512 memakai `MIDTRANS_SERVER_KEY` sisi server.
-- **Penyelesaian:** Kunci rahasia gateway tidak pernah disisipkan ke variabel publik frontend. Simulator lokal pada modal pembayaran hanya aktif saat `import.meta.env.DEV` melalui middleware pengembangan lokal Vite dan disingkirkan dari bundel produksi.
+- **Penyelesaian:** Kunci rahasia gateway tidak pernah disisipkan ke variabel publik frontend. Middleware simulator lokal Vite hanya terdaftar ketika `ENABLE_DEV_WEBHOOK_SIMULATOR=true` pada host loopback, mewajibkan header `Origin` lokal dan `Content-Type: application/json`, membatasi payload maksimal 64KB, serta hanya menerima kunci sandbox berawalan `SB-Mid-server-`. Bundel produksi disajikan oleh tahap `production` berbasis `caddy:2.8-alpine` non-root tanpa simulator.
 
 ## ISSUE-F05: Input ID Pengemudi Berbasis UUID pada Manajemen Armada
 - **Status:** Terbuka (menunggu endpoint daftar pengguna per peran di backend)

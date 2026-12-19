@@ -41,6 +41,16 @@ vi.mock('./useWebRTC', () => ({
   }),
 }));
 
+vi.mock('@/lib/authorizedFile', () => ({
+  useAuthorizedFileUrl: (url?: string | null) => ({
+    objectUrl: url ? `blob:${url}` : null,
+    mimeType: 'image/png',
+    isLoading: false,
+    error: null,
+  }),
+  openAuthorizedDocument: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe('ConsultationRoom Component', () => {
   let queryClient: QueryClient;
 
@@ -84,7 +94,7 @@ describe('ConsultationRoom Component', () => {
           sender_id: 'pat-1',
           message_type: 'IMAGE',
           content: 'hasil-lab.png',
-          payload: { file_url: '/uploads/lab.png' },
+          payload: { file_url: '/api/v1/uploads/11111111-1111-4111-8111-111111111111' },
           sent_at: '2026-12-19T08:00:00Z',
         },
       ]);
@@ -109,7 +119,7 @@ describe('ConsultationRoom Component', () => {
       expect(screen.getByText('ID: CONS-ROOM-01')).toBeInTheDocument();
       expect(screen.getByAltText('hasil-lab.png')).toHaveAttribute(
         'src',
-        '/uploads/lab.png'
+        'blob:/api/v1/uploads/11111111-1111-4111-8111-111111111111'
       );
     });
 

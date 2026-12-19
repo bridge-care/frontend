@@ -25,3 +25,5 @@ Zustand hanya digunakan untuk status sesi transient dan antarmuka lokal:
 ### 3. Batasan Arsitektural
 - Dilarang menduplikasi respons daftar REST API dari TanStack Query ke dalam Zustand store.
 - Mutasi data di sisi server wajib memanggil `queryClient.invalidateQueries` untuk memuat ulang data terkini.
+- `queryClient` berlangganan pada perubahan `useAuthStore` dan memanggil `queryClient.clear()` setiap kali sesi berakhir atau pengguna berganti akun, sementara pembaruan token senyap mempertahankan cache aktif.
+- Seluruh `queryKey` data privat menyertakan identitas pengguna (`user.id`) agar cache tidak tercampur lintas akun.

@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PaymentModal } from '@/features/payment/PaymentModal';
 import type { PaymentModalItem } from '@/features/payment/types';
 import { ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import { getAmbulanceRequestDetail, updateAmbulanceStatus } from './api';
 import { AmbulanceMap } from './components/AmbulanceMap';
@@ -22,6 +23,7 @@ interface AmbulanceTrackingPageProps {
 export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [livePosition, setLivePosition] = useState<{
     latitude: number;
     longitude: number;
@@ -35,7 +37,7 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
   const detailQuery = useQuery({
-    queryKey: ['ambulanceDetail', requestId],
+    queryKey: ['ambulanceDetail', userId, requestId],
     enabled: Boolean(requestId),
     queryFn: () => getAmbulanceRequestDetail(requestId),
   });
@@ -58,7 +60,9 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
       if (ev.payment_details) {
         setLivePayment(ev.payment_details);
       }
-      void queryClient.invalidateQueries({ queryKey: ['ambulanceDetail', requestId] });
+      void queryClient.invalidateQueries({
+        queryKey: ['ambulanceDetail', userId, requestId],
+      });
     },
   });
 
@@ -66,7 +70,9 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
     mutationFn: () => updateAmbulanceStatus(requestId, 'CANCELLED'),
     onSuccess: (res) => {
       setLiveStatus(res.current_status);
-      void queryClient.invalidateQueries({ queryKey: ['ambulanceDetail', requestId] });
+      void queryClient.invalidateQueries({
+        queryKey: ['ambulanceDetail', userId, requestId],
+      });
     },
   });
 

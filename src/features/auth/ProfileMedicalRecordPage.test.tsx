@@ -136,7 +136,7 @@ describe('ProfileMedicalRecordPage Component', () => {
         id: 'prv-doc-1',
         str_number: 'STR-DOC-01',
         sip_number: 'SIP-DOC-01',
-        str_document_url: '/uploads/str.pdf',
+        str_document_url: '/api/v1/uploads/77777777-7777-4777-8777-777777777777',
         sip_document_url: null,
         specialization: 'Umum',
         hourly_rate: 150000,

@@ -18,6 +18,16 @@ vi.mock('../api', () => ({
   getDoctorSchedules: vi.fn(),
 }));
 
+vi.mock('@/lib/authorizedFile', () => ({
+  useAuthorizedFileUrl: (url?: string | null) => ({
+    objectUrl: url ? `blob:${url}` : null,
+    mimeType: 'image/png',
+    isLoading: false,
+    error: null,
+  }),
+  openAuthorizedDocument: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe('Consultation sub-components', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -63,7 +73,7 @@ describe('Consultation sub-components', () => {
     vi.mocked(uploadMedicalDocument)
       .mockResolvedValueOnce({
         id: 'doc-lab-1',
-        url: '/uploads/lab.png',
+        url: '/api/v1/uploads/44444444-4444-4444-8444-444444444444',
         filename: 'lab.png',
         mime_type: 'image/png',
         size_bytes: 100,
@@ -81,7 +91,7 @@ describe('Consultation sub-components', () => {
             sender_id: 'u-1',
             message_type: 'IMAGE',
             content: 'foto.png',
-            payload: { file_url: '/uploads/foto.png' },
+            payload: { file_url: '/api/v1/uploads/55555555-5555-4555-8555-555555555555' },
             sent_at: '2026-12-01T10:00:00Z',
           },
           {
@@ -90,7 +100,7 @@ describe('Consultation sub-components', () => {
             sender_id: 'u-2',
             message_type: 'DOCUMENT',
             content: 'hasil.pdf',
-            payload: { file_url: '/uploads/hasil.pdf' },
+            payload: { file_url: '/api/v1/uploads/66666666-6666-4666-8666-666666666666' },
             sent_at: '2026-12-01T10:01:00Z',
           },
         ]}
@@ -114,7 +124,7 @@ describe('Consultation sub-components', () => {
       expect(onSendMessage).toHaveBeenCalledWith({
         content: 'lab.png',
         message_type: 'IMAGE',
-        file_url: '/uploads/lab.png',
+        file_url: '/api/v1/uploads/44444444-4444-4444-8444-444444444444',
       });
     });
 

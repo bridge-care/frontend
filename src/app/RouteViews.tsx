@@ -15,12 +15,17 @@ import {
   toPaymentModalItemFromBooking,
   type PaymentModalItem,
 } from '@/features/payment/types';
+import { isSafeRelativeRedirectPath, isValidUuid } from '@/lib/safeUrl';
+import { NotFoundPage } from './RoutePlaceholders';
 
 export function LoginRouteView() {
   const navigate = useNavigate();
   const location = useLocation();
-  const fromPath =
-    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/';
+  const rawFromPath = (location.state as { from?: { pathname?: string } } | null)?.from
+    ?.pathname;
+  const fromPath = isSafeRelativeRedirectPath(rawFromPath)
+    ? (rawFromPath as string)
+    : '/';
   return (
     <div className="py-6">
       <LoginPage
@@ -128,6 +133,9 @@ export function ConsultationRouteView() {
 export function ConsultationRoomRouteView() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  if (!isValidUuid(id)) {
+    return <NotFoundPage />;
+  }
   return (
     <ConsultationRoom
       consultationId={id}
@@ -141,6 +149,9 @@ export function ConsultationRoomRouteView() {
 export function ConsultationSummaryRouteView() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  if (!isValidUuid(id)) {
+    return <NotFoundPage />;
+  }
   return (
     <ConsultationSummaryView
       consultationId={id}
@@ -153,6 +164,9 @@ export function ConsultationSummaryRouteView() {
 export function PrescriptionRouteView() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  if (!isValidUuid(id)) {
+    return <NotFoundPage />;
+  }
   return (
     <MedicalPrescriptionForm
       consultationId={id}
@@ -164,5 +178,8 @@ export function PrescriptionRouteView() {
 
 export function AmbulanceTrackingRouteView() {
   const { id = '' } = useParams();
+  if (!isValidUuid(id)) {
+    return <NotFoundPage />;
+  }
   return <AmbulanceTrackingPage requestId={id} />;
 }

@@ -28,6 +28,10 @@ describe('FileUpload Component', () => {
 
     await user.upload(input, badFile);
     expect(screen.getByText(/format berkas tidak diizinkan/i)).toBeInTheDocument();
+
+    const spoofedFile = new File(['<html>'], 'str.pdf', { type: 'text/html' });
+    await user.upload(input, spoofedFile);
+    expect(screen.getByText(/format berkas tidak diizinkan/i)).toBeInTheDocument();
   });
 
   it('uploads valid PDF document when autoUpload is enabled', async () => {

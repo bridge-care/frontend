@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import { listAmbulanceFleets, listAmbulanceRequests } from './api';
 import { AmbulanceMap, type MapFleetMarker } from './components/AmbulanceMap';
@@ -26,17 +27,18 @@ const fleetColumns: ColumnDef<AmbulanceFleetStatus>[] = [
 
 export function DispatcherRadarConsole() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [livePositions, setLivePositions] = useState<
     Record<string, { latitude: number; longitude: number; status?: string }>
   >({});
 
   const fleetsQuery = useQuery({
-    queryKey: ['radarFleets'],
+    queryKey: ['radarFleets', userId],
     queryFn: listAmbulanceFleets,
   });
 
   const requestsQuery = useQuery({
-    queryKey: ['radarRequests'],
+    queryKey: ['radarRequests', userId],
     queryFn: () => listAmbulanceRequests({ limit: 10 }),
   });
 

@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Select } from '@/components/ui/Select';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { apiClient, ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import { PaymentModal } from './PaymentModal';
 import type { PaymentModalItem, PaymentRecord } from './types';
@@ -33,6 +34,7 @@ function getServiceLabel(type: string): string {
 
 export function BillingHistoryPage() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [serviceType, setServiceType] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -45,7 +47,7 @@ export function BillingHistoryPage() {
   queryParams.set('limit', '10');
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['myPayments', serviceType, statusFilter, page],
+    queryKey: ['myPayments', userId, serviceType, statusFilter, page],
     queryFn: () =>
       apiClient.getPaginated<PaymentRecord>(`/api/v1/payments?${queryParams.toString()}`),
   });

@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Textarea } from '@/components/ui/Textarea';
 import { ApiError } from '@/lib/apiClient';
 import { useIdempotentMutation } from '@/lib/idempotency';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import { createAmbulanceRequest, listAmbulanceRequests } from './api';
 import { AmbulanceMap } from './components/AmbulanceMap';
@@ -19,6 +20,7 @@ import type { CreateAmbulancePayload } from './types';
 export function EmergencyRequestPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [pickupAddress, setPickupAddress] = useState('');
   const [hospitalName, setHospitalName] = useState('RSUPN Dr. Cipto Mangunkusumo');
   const [latitude, setLatitude] = useState('-6.2088');
@@ -29,7 +31,7 @@ export function EmergencyRequestPage() {
   const [correlationId, setCorrelationId] = useState<string | undefined>();
 
   const recentQuery = useQuery({
-    queryKey: ['myAmbulanceRequests'],
+    queryKey: ['myAmbulanceRequests', userId],
     queryFn: () => listAmbulanceRequests({ limit: 5 }),
   });
 

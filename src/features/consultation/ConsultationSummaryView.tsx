@@ -29,7 +29,7 @@ export function ConsultationSummaryView({
     error,
     refetch,
   } = useQuery({
-    queryKey: ['consultation', consultationId],
+    queryKey: ['consultation', user?.id ?? null, consultationId],
     enabled: Boolean(consultationId),
     queryFn: () => getConsultationById(consultationId),
   });

@@ -13,8 +13,28 @@ function normalizeEol(content) {
   return content.replace(/\r\n/g, '\n').trimEnd() + '\n';
 }
 
+const ALLOWED_REMOTE_HOSTS = new Set(['raw.githubusercontent.com']);
+const MAX_SPEC_BYTES = 5 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 15000;
+
 function isRemoteSource(source) {
   return source.startsWith('http://') || source.startsWith('https://');
+}
+
+function validateRemoteUrl(source) {
+  let parsed;
+  try {
+    parsed = new URL(source);
+  } catch {
+    throw new Error(`Invalid OpenAPI spec URL: ${source}`);
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`Remote OpenAPI spec URL must use https:// (${source})`);
+  }
+  if (!ALLOWED_REMOTE_HOSTS.has(parsed.hostname)) {
+    throw new Error(`Host ${parsed.hostname} is not allowed for remote OpenAPI specs`);
+  }
+  return parsed.toString();
 }
 
 async function resolveSpecFile(source, tempDir) {
@@ -26,13 +46,27 @@ async function resolveSpecFile(source, tempDir) {
     return resolved;
   }
 
-  const response = await fetch(source);
+  const safeUrl = validateRemoteUrl(source);
+  const response = await fetch(safeUrl, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(
-      `Failed to fetch OpenAPI spec from ${source} (HTTP ${response.status})`
+      `Failed to fetch OpenAPI spec from ${safeUrl} (HTTP ${response.status})`
+    );
+  }
+  const contentLength = Number(response.headers.get('content-length') || 0);
+  if (contentLength > MAX_SPEC_BYTES) {
+    throw new Error(
+      `OpenAPI spec exceeds maximum allowed size (${MAX_SPEC_BYTES} bytes)`
     );
   }
   const yamlText = await response.text();
+  if (Buffer.byteLength(yamlText, 'utf8') > MAX_SPEC_BYTES) {
+    throw new Error(
+      `OpenAPI spec exceeds maximum allowed size (${MAX_SPEC_BYTES} bytes)`
+    );
+  }
   const downloadedPath = path.join(tempDir, 'openapi.yaml');
   fs.writeFileSync(downloadedPath, yamlText, 'utf8');
   return downloadedPath;

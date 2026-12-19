@@ -1,3 +1,5 @@
+import { isSafeMidtransRedirectUrl } from '@/lib/safeUrl';
+
 export interface MidtransSnapCallbacks {
   onSuccess?: (result: unknown) => void;
   onPending?: (result: unknown) => void;
@@ -36,6 +38,9 @@ export function loadMidtransSnap(): Promise<boolean> {
   }
 
   const snapUrl = import.meta.env.VITE_MIDTRANS_SNAP_URL?.trim() || DEFAULT_SNAP_URL;
+  if (!isSafeMidtransRedirectUrl(snapUrl)) {
+    return Promise.resolve(false);
+  }
 
   loadPromise = new Promise((resolve) => {
     const existing = document.querySelector<HTMLScriptElement>(

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { apiClient } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import type { PaymentRecord } from './types';
 
@@ -53,11 +54,15 @@ export function PaymentStatusIndicator({
   onStatusResolved,
 }: PaymentStatusIndicatorProps) {
   const notifiedStatusRef = useRef<string>('');
+  const userId = useAuthStore((state) => state.user?.id ?? null);
 
   const query = useQuery({
-    queryKey: ['paymentStatus', orderId],
+    queryKey: ['paymentStatus', userId, orderId],
     enabled: Boolean(orderId && enablePolling),
-    queryFn: () => apiClient.get<PaymentRecord>(`/api/v1/payments/${orderId}`),
+    queryFn: () =>
+      apiClient.get<PaymentRecord>(
+        `/api/v1/payments/${encodeURIComponent(orderId ?? '')}`
+      ),
     refetchInterval: (q) => {
       const current = q.state.data;
       const candidate = (

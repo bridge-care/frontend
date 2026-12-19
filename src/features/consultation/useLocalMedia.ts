@@ -64,6 +64,7 @@ export function useLocalMedia() {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
     }
+    setLocalStream(null);
   }, []);
 
   return {

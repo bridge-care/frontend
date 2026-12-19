@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { useAuthStore } from '@/stores/authStore';
 import { ApiError } from './apiClient';
 import { queryClient } from './queryClient';
 
@@ -54,5 +55,40 @@ describe('queryClient defaults', () => {
       ).toBe(30000);
       expect(retryDelay(1, new Error('Lain'))).toBe(2000);
     }
+  });
+
+  it('membersihkan cache saat clearAuth atau ganti akun dan mempertahankan saat refresh token', () => {
+    useAuthStore.getState().setSession(
+      {
+        id: 'user-a',
+        email: 'a@bridgecare.id',
+        full_name: 'Pasien A',
+        role: 'PATIENT',
+        is_verified: true,
+      },
+      'tok-a'
+    );
+    queryClient.setQueryData(['myProfile', 'user-a'], { full_name: 'Pasien A' });
+
+    useAuthStore.getState().setAccessToken('tok-a-refreshed');
+    expect(queryClient.getQueryData(['myProfile', 'user-a'])).toEqual({
+      full_name: 'Pasien A',
+    });
+
+    useAuthStore.getState().setSession(
+      {
+        id: 'user-b',
+        email: 'b@bridgecare.id',
+        full_name: 'Pasien B',
+        role: 'PATIENT',
+        is_verified: true,
+      },
+      'tok-b'
+    );
+    expect(queryClient.getQueryData(['myProfile', 'user-a'])).toBeUndefined();
+
+    queryClient.setQueryData(['myProfile', 'user-b'], { full_name: 'Pasien B' });
+    useAuthStore.getState().clearAuth();
+    expect(queryClient.getQueryData(['myProfile', 'user-b'])).toBeUndefined();
   });
 });

@@ -45,12 +45,12 @@ export function ConsultationRoom({
   const [remainingSeconds, setRemainingSeconds] = useState(1800);
 
   const { data: consultation, error: detailError } = useQuery({
-    queryKey: ['consultation', consultationId],
+    queryKey: ['consultation', user?.id ?? null, consultationId],
     queryFn: () => getConsultationById(consultationId),
   });
 
   const { data: initialMessages = [] } = useQuery({
-    queryKey: ['consultationMessages', consultationId],
+    queryKey: ['consultationMessages', user?.id ?? null, consultationId],
     queryFn: () => listConsultationMessages(consultationId),
   });
 
@@ -90,8 +90,12 @@ export function ConsultationRoom({
 
   const socket = useConsultationSocket({
     consultationId,
+    enabled: Boolean(consultation) && !isSessionEnded,
     onMessageReceived: (msg) => setLiveMessages((prev) => [...prev, msg]),
-    onSignalReceived: (sig) => void webrtc.handleRemoteSignal(sig),
+    onSignalReceived: (sig) => {
+      if (!isSessionActive) return;
+      void webrtc.handleRemoteSignal(sig);
+    },
     onSessionEngaged: (data) => {
       setWsSessionActive(true);
       setRemainingSeconds(data.max_duration_seconds || 1800);
@@ -111,14 +115,19 @@ export function ConsultationRoom({
     onSessionTerminated: () => {
       setWsSessionActive(false);
       setWsSessionEnded(true);
-      void queryClient.invalidateQueries({ queryKey: ['consultation', consultationId] });
+      void queryClient.invalidateQueries({
+        queryKey: ['consultation', user?.id ?? null, consultationId],
+      });
     },
   });
 
   const webrtc = useWebRTC({
     consultationId,
     isOfferInitiator: isDoctor,
-    sendSignal: (signal: WebRTCSignalData) => socket.sendEvent('WEBRTC_SIGNAL', signal),
+    sendSignal: (signal: WebRTCSignalData) => {
+      if (!isSessionActive) return;
+      socket.sendEvent('WEBRTC_SIGNAL', signal);
+    },
     enabled: isSessionActive,
   });
 
@@ -127,7 +136,9 @@ export function ConsultationRoom({
     onSuccess: () => {
       setWsSessionActive(false);
       setWsSessionEnded(true);
-      void queryClient.invalidateQueries({ queryKey: ['consultation', consultationId] });
+      void queryClient.invalidateQueries({
+        queryKey: ['consultation', user?.id ?? null, consultationId],
+      });
     },
   });
 

@@ -48,7 +48,7 @@ export function getProviderSlots(
   date: string
 ): Promise<ProviderSlotsResponse> {
   return apiClient.get<ProviderSlotsResponse>(
-    `/api/v1/providers/${providerId}/slots?date=${encodeURIComponent(date)}`
+    `/api/v1/providers/${encodeURIComponent(providerId)}/slots?date=${encodeURIComponent(date)}`
   );
 }
 
@@ -78,7 +78,9 @@ export function updateBookingStatus(
   bookingId: string,
   status: BookingStatusTransition
 ): Promise<unknown> {
-  return apiClient.patch(`/api/v1/bookings/${bookingId}/status`, { status });
+  return apiClient.patch(`/api/v1/bookings/${encodeURIComponent(bookingId)}/status`, {
+    status,
+  });
 }
 
 export function createBookingSummary(
@@ -86,7 +88,7 @@ export function createBookingSummary(
   payload: CreateBookingSummaryPayload
 ): Promise<ActionSummaryRecord> {
   return apiClient.post<ActionSummaryRecord>(
-    `/api/v1/bookings/${bookingId}/summary`,
+    `/api/v1/bookings/${encodeURIComponent(bookingId)}/summary`,
     payload
   );
 }

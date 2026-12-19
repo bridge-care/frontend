@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { AmbulanceFleetStatus } from '@/features/ambulance/types';
 import { ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import {
   createAdminFleet,
@@ -20,6 +21,7 @@ import type { AdminCreateFleetPayload } from './types';
 
 export function FleetManagementView() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingFleet, setEditingFleet] = useState<AmbulanceFleetStatus | null>(null);
   const [actionError, setActionError] = useState<{
@@ -28,7 +30,7 @@ export function FleetManagementView() {
   } | null>(null);
 
   const fleetsQuery = useQuery({
-    queryKey: ['adminFleets'],
+    queryKey: ['adminFleets', userId],
     queryFn: listAdminFleets,
   });
 
