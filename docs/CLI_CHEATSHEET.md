@@ -7,6 +7,7 @@ Dokumen ini memuat kumpulan perintah operasional yang digunakan untuk pengembang
 ## 1. Menjalankan Aplikasi di Lingkungan Lokal
 
 ### A. Menjalankan Server Pengembangan (Vite HMR)
+Server pengembangan lokal berjalan pada `http://127.0.0.1:28481` (mengikuti `VITE_DEV_HOST` dan `VITE_DEV_PORT`) dengan penerusan proxy `/api`, `/ws`, dan `/uploads` menuju `VITE_PROXY_TARGET` (`http://127.0.0.1:28480`):
 ```bash
 npm run dev
 ```

@@ -1,7 +1,7 @@
 # ADR-004: Konfigurasi HMR Client Port untuk Reverse Proxy Caddy
 
 **Tanggal:** 2026-10-14  
-**Status:** Diterima
+**Status:** Digantikan oleh adr-007-alokasi-port-non-generik-dev-dan-hmr-caddy.md
 
 ## Konteks
 
