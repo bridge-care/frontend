@@ -13,7 +13,6 @@ Seluruh perubahan relevan pada repositori Frontend Bridge Care didokumentasikan 
 - Dokumen pemetaan batas modul fitur (`docs/MODULE_BOUNDARY_MAP.md`).
 - Registri token desain komponen antarmuka (`docs/registry/COMPONENT_TOKENS.md`).
 - Dokumen ADR, Known Issues, dan Glosarium teknis frontend.
-- Berkas panduan operasional agen pada `.agents/AGENTS.md`.
 - Inisialisasi aplikasi SPA berbasis Vite, React 19, dan TypeScript Strict Mode.
 - Konfigurasi token Tailwind CSS sesuai registri desain sistem.
 - Implementasi pustaka komponen antarmuka terstandarisasi (`Button`, `Input`, `StatusBadge`, `Modal`, `DataTable`, `StatCard`, `Skeleton`, `EmptyState`).
