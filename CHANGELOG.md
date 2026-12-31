@@ -4,6 +4,10 @@ Seluruh perubahan relevan pada repositori Frontend Bridge Care didokumentasikan 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-31
+
+Rilis pertama antarmuka web Bridge Care.
+
 ### Ditambahkan
 - Komponen `ErrorBoundary.tsx` untuk penanganan galat runtime komponen antarmuka dengan opsi pemulihan sesi.
 - Komponen `FileUpload.tsx` dengan dukungan drag-and-drop, validasi ukuran berkas 5MB, pengecekan MIME type, dan integrasi endpoint unggah backend.
@@ -30,11 +34,26 @@ Seluruh perubahan relevan pada repositori Frontend Bridge Care didokumentasikan 
 - Wizard reservasi home care `SlotBookingWizard.tsx` disertai integrasi timer hitung mundur kunci slot 15 menit.
 - Dialog pembayaran transaksi `PaymentModal.tsx` terintegrasi Midtrans Snap serta tombol simulator callback webhook lokal.
 - Komponen riwayat reservasi dan tagihan `BillingHistoryPage.tsx` terintegrasi dengan tabel data dan `PaymentStatusIndicator.tsx`.
+- Navigasi dan pembatasan halaman untuk tujuh peran pengguna, beserta dashboard ringkasan per peran.
+- Pendaftaran nakes dua tahap dengan unggah STR/SIP, serta halaman profil dan rekam medis dasar.
+- Konsol kunjungan paramedis dan formulir ringkasan tindakan medis.
+- Ruang telekonsultasi dengan video WebRTC, obrolan WebSocket, pengelolaan jadwal dokter, dan resep elektronik.
+- Permintaan ambulans darurat, pelacakan armada pada peta Leaflet, radar dispatcher, dan konsol pengemudi.
+- Konsol admin untuk verifikasi nakes, katalog, armada, metrik operasional, jejak audit, ledger, dan refund manual.
+- Tipe TypeScript yang dihasilkan dari kontrak OpenAPI backend dan diperiksa di CI.
+- Uji e2e Playwright untuk autentikasi, reservasi, telekonsultasi, dan ambulans, serta ambang cakupan uji.
 
 
 ### Diubah
+- Pengelola paket dan runtime pengembangan berpindah ke Bun.
+- Port pengembangan lokal dipindahkan ke `127.0.0.1:28481`.
 - Migrasi engine Tailwind CSS ke versi 4 berbasis CSS-first direktif `@theme` dan plugin `@tailwindcss/vite`.
 
 ### Dihapus
 - Eliminasi berkas konfigurasi usang `postcss.config.js` dan `tailwind.config.ts`.
 - Pencopotan dependensi `postcss` dan `autoprefixer`.
+
+### Keamanan
+- Token akses hanya disimpan di memori dan diperbarui lewat cookie HTTP-only.
+- Dokumen unggahan dibuka lewat permintaan terautentikasi, dan tautan pembayaran dibatasi ke domain Midtrans.
+- Kerentanan `minimatch` pada perkakas pengembangan ditutup.
