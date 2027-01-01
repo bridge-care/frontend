@@ -1,101 +1,51 @@
-import { useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { apiClient } from '@/lib/apiClient';
-import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
-import type { PaymentRecord } from './types';
+import type { PaymentState } from './paymentStatus';
 
-interface PaymentStatusIndicatorProps {
-  orderId?: string;
-  status: string;
-  enablePolling?: boolean;
-  onStatusResolved?: (payment: PaymentRecord) => void;
-}
+const paymentStatusLabels: Record<PaymentState, string> = {
+  pending: 'Menunggu Pembayaran',
+  checking: 'Status pembayaran sedang diperiksa.',
+  expired: 'Batas waktu pembayaran telah lewat.',
+  confirming: 'Pembayaran diterima. Pesanan sedang dikonfirmasi.',
+  confirmed: 'Pesanan terkonfirmasi',
+  requiresRefund: 'Perlu Pengembalian Dana',
+  refunded: 'Dana sudah dikembalikan',
+  failed: 'Pembayaran tidak selesai',
+};
 
-const TERMINAL_STATUSES = new Set([
-  'CONFIRMED',
-  'PAID_WAITING_DOCTOR',
-  'ACTIVE',
-  'COMPLETED',
-  'EXPIRED',
-  'CANCELLED',
-  'REQUIRES_REFUND',
-  'REFUNDED',
-  'SETTLEMENT',
-  'EXPIRE',
-  'REFUND',
-  'DENY',
-  'CANCEL',
-]);
-
-function getStatusGuidance(status: string): string | null {
-  switch (status.toUpperCase()) {
-    case 'REQUIRES_REFUND':
-      return 'Dana berpotensi bentrok dan menunggu proses refund manual oleh admin.';
-    case 'REFUNDED':
-      return 'Pengembalian dana untuk transaksi ini telah diproses.';
-    case 'CONFIRMED':
-    case 'PAID_WAITING_DOCTOR':
-    case 'SETTLEMENT':
-      return 'Pembayaran terverifikasi lunas.';
-    case 'EXPIRED':
-    case 'EXPIRE':
-      return 'Batas waktu pembayaran berakhir dan kunci slot telah dilepas.';
-    default:
-      return null;
-  }
-}
+const badgeStatuses: Record<PaymentState, SystemStatus> = {
+  pending: 'PENDING_PAYMENT',
+  checking: 'PENDING_PAYMENT',
+  expired: 'EXPIRED',
+  confirming: 'PENDING_PAYMENT',
+  confirmed: 'CONFIRMED',
+  requiresRefund: 'REQUIRES_REFUND',
+  refunded: 'REFUNDED',
+  failed: 'EXPIRED',
+};
 
 export function PaymentStatusIndicator({
-  orderId,
-  status,
-  enablePolling = false,
-  onStatusResolved,
-}: PaymentStatusIndicatorProps) {
-  const notifiedStatusRef = useRef<string>('');
-  const userId = useAuthStore((state) => state.user?.id ?? null);
-
-  const query = useQuery({
-    queryKey: ['paymentStatus', userId, orderId],
-    enabled: Boolean(orderId && enablePolling),
-    queryFn: () =>
-      apiClient.get<PaymentRecord>(
-        `/api/v1/payments/${encodeURIComponent(orderId ?? '')}`
-      ),
-    refetchInterval: (q) => {
-      const current = q.state.data;
-      const candidate = (
-        current?.target_status ||
-        current?.transaction_status ||
-        status
-      ).toUpperCase();
-      return TERMINAL_STATUSES.has(candidate) ? false : 3000;
-    },
-  });
-
-  const resolvedRaw =
-    query.data?.target_status ||
-    query.data?.transaction_status ||
-    status ||
-    'PENDING_PAYMENT';
-  const normalized = resolvedRaw.toUpperCase() as SystemStatus;
-
-  useEffect(() => {
-    if (!query.data || !TERMINAL_STATUSES.has(normalized)) return;
-    const key = `${query.data.order_id}:${normalized}`;
-    if (notifiedStatusRef.current === key) return;
-    notifiedStatusRef.current = key;
-    onStatusResolved?.(query.data);
-  }, [normalized, onStatusResolved, query.data]);
-
-  const guidance = getStatusGuidance(normalized);
-
+  state,
+  delayed = false,
+}: {
+  state: PaymentState;
+  delayed?: boolean;
+}) {
   return (
-    <div className="inline-flex flex-col items-end gap-1">
-      <StatusBadge status={normalized} />
-      {guidance && <span className="text-[11px] text-text-muted">{guidance}</span>}
+    <div role="status" className="flex flex-col items-end gap-1 text-right">
+      <StatusBadge
+        status={badgeStatuses[state]}
+        customLabel={paymentStatusLabels[state]}
+        className="h-auto min-h-6 py-0.5"
+      />
+      {state === 'requiresRefund' && (
+        <span>Pesanan tidak dapat dilanjutkan. Dana akan dikembalikan.</span>
+      )}
+      {state === 'confirming' && delayed && (
+        <span>Konfirmasi lebih lama dari biasanya. Anda tidak perlu membayar lagi.</span>
+      )}
     </div>
   );
 }
+
 export default PaymentStatusIndicator;

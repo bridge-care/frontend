@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Textarea } from '@/components/ui/Textarea';
+import { parseWholeRupiah, wholeRupiahMessage } from '@/lib/rupiah';
 import type { ServiceCatalogItem } from '@/features/booking/types';
 import type { AdminUpsertServicePayload } from '../types';
 
@@ -25,17 +26,23 @@ export function ServiceFormModal({
   const [category, setCategory] = useState(editingItem?.category || 'Nursing');
   const [description, setDescription] = useState(editingItem?.description || '');
   const [baseRate, setBaseRate] = useState(
-    editingItem ? String(editingItem.base_rate) : '150000'
+    editingItem ? String(editingItem.base_rate) : ''
   );
+  const [rateError, setRateError] = useState('');
   const [isActive, setIsActive] = useState(editingItem ? editingItem.is_active : true);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    const rate = parseWholeRupiah(baseRate);
+    if (rate === null) {
+      setRateError(wholeRupiahMessage);
+      return;
+    }
     onSubmit({
       service_name: serviceName.trim(),
       category: category.trim(),
       description: description.trim(),
-      base_rate: Number(baseRate) || 100000,
+      base_rate: rate,
       is_active: isActive,
     });
   };
@@ -69,13 +76,16 @@ export function ServiceFormModal({
           />
           <Input
             id="admin-svc-rate"
-            type="number"
-            min={10000}
-            step={1000}
+            inputMode="numeric"
             label="Tarif Dasar (Rp)"
+            aria-required="true"
+            aria-invalid={Boolean(rateError)}
             value={baseRate}
-            onChange={(e) => setBaseRate(e.target.value)}
-            required
+            error={rateError}
+            onChange={(e) => {
+              setBaseRate(e.target.value);
+              setRateError('');
+            }}
           />
         </div>
         <Textarea

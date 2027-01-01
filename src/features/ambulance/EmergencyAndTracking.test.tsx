@@ -3,7 +3,8 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/apiClient';
+import { apiClient, ApiError } from '@/lib/apiClient';
+import { useAuthStore } from '@/stores/authStore';
 import { AmbulanceTrackingPage } from './AmbulanceTrackingPage';
 import { EmergencyRequestPage } from './EmergencyRequestPage';
 import { DEFAULT_DKI_SERVICE_POLYGON, isPointInPolygon } from './constants';
@@ -13,11 +14,16 @@ import {
   listAmbulanceRequests,
   updateAmbulanceStatus,
 } from './api';
-import type { AmbulanceLocationEvent, AmbulanceStatusEvent } from './types';
+import type {
+  AmbulanceLocationEvent,
+  AmbulanceRequestDetail,
+  AmbulanceStatusEvent,
+} from './types';
 
 const mockNavigate = vi.fn();
 let capturedLocationHandler: ((ev: AmbulanceLocationEvent) => void) | undefined;
 let capturedStatusHandler: ((ev: AmbulanceStatusEvent) => void) | undefined;
+let socketConnected = true;
 
 vi.mock('react-router-dom', async () => {
   const actual =
@@ -59,7 +65,7 @@ vi.mock('./useAmbulanceSocket', () => ({
   }) => {
     capturedLocationHandler = opts.onLocationUpdated;
     capturedStatusHandler = opts.onStatusUpdated;
-    return { isConnected: true, isReconnecting: false, error: null };
+    return { isConnected: socketConnected, isReconnecting: false, error: null };
   },
 }));
 
@@ -67,16 +73,30 @@ function renderWithClient(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
-  );
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{children}</MemoryRouter>
+      </QueryClientProvider>
+    ),
+  });
 }
 
 describe('EmergencyRequestPage & AmbulanceTrackingPage', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
+    useAuthStore.getState().setSession(
+      {
+        id: 'pat-1',
+        email: 'patient@example.com',
+        full_name: 'Pasien',
+        role: 'PATIENT',
+        is_verified: true,
+      },
+      'test-token'
+    );
+    socketConnected = true;
     capturedLocationHandler = undefined;
     capturedStatusHandler = undefined;
   });
@@ -154,7 +174,7 @@ describe('EmergencyRequestPage & AmbulanceTrackingPage', () => {
 
   it('memperbarui posisi, status, pembatalan, dan pembayaran pasca-layanan pada pelacakan', async () => {
     const user = userEvent.setup();
-    vi.mocked(getAmbulanceRequestDetail).mockResolvedValue({
+    const detail = {
       request_id: 'amb-1',
       request_code: 'AMB-001',
       status: 'FLEET_ASSIGNED',
@@ -172,7 +192,8 @@ describe('EmergencyRequestPage & AmbulanceTrackingPage', () => {
         estimated_arrival_minutes: 9,
       },
       created_at: '2026-12-01T10:00:00Z',
-    });
+    };
+    vi.mocked(getAmbulanceRequestDetail).mockResolvedValue(detail);
     vi.mocked(updateAmbulanceStatus).mockResolvedValue({
       request_id: 'amb-1',
       previous_status: 'FLEET_ASSIGNED',
@@ -198,10 +219,38 @@ describe('EmergencyRequestPage & AmbulanceTrackingPage', () => {
     });
     expect(await screen.findByText('ETA 3')).toBeInTheDocument();
 
+    const fetchInvoice = vi
+      .spyOn(apiClient, 'get')
+      .mockRejectedValue(new ApiError({ statusCode: 404, message: 'Not found' }));
+    vi.mocked(getAmbulanceRequestDetail).mockResolvedValue({
+      ...detail,
+      status: 'ARRIVED_HOSPITAL',
+      total_fare: '185000',
+    });
     act(() => {
       capturedStatusHandler?.({
         request_id: 'amb-1',
-        previous_status: 'EN_ROUTE_HOSPITAL',
+        previous_status: 'FLEET_ASSIGNED',
+        current_status: 'ARRIVED_HOSPITAL',
+        total_fare: '185000',
+        payment_details: null,
+      });
+    });
+    expect(await screen.findByText('Tagihan ambulans sedang disiapkan.')).toBeVisible();
+    await waitFor(() =>
+      expect(fetchInvoice).toHaveBeenCalledWith(
+        '/api/v1/payments/ORDER-AMB-001',
+        expect.objectContaining({ maxRetries: 0 })
+      )
+    );
+    expect(
+      screen.queryByRole('button', { name: /Bayar Tagihan Ambulans/i })
+    ).not.toBeInTheDocument();
+
+    act(() => {
+      capturedStatusHandler?.({
+        request_id: 'amb-1',
+        previous_status: 'ARRIVED_HOSPITAL',
         current_status: 'ARRIVED_HOSPITAL',
         total_fare: '185000',
         payment_details: {
@@ -216,12 +265,151 @@ describe('EmergencyRequestPage & AmbulanceTrackingPage', () => {
       await screen.findByText(/Total Tarif Ambulans: Rp 185\.000/)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Bayar Tagihan Ambulans/i })
+      screen.getByRole('button', { name: /Lihat Tagihan Ambulans/i })
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Lihat di Riwayat Tagihan/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/billing');
   });
+
+  it('membaca status HTTP saat tersambung kembali dan memisahkan data permintaan A dan B', async () => {
+    const detail = {
+      request_id: 'a',
+      request_code: 'AMB-A',
+      status: 'EN_ROUTE_HOSPITAL',
+      pickup_address: 'Jl. A',
+      pickup_latitude: -6.2,
+      pickup_longitude: 106.8,
+      total_fare: '0',
+      created_at: '2026-01-01T00:00:00Z',
+    };
+    let arrived = false;
+    vi.mocked(getAmbulanceRequestDetail).mockImplementation(async (id) =>
+      id === 'a'
+        ? { ...detail, status: arrived ? 'ARRIVED_HOSPITAL' : detail.status }
+        : { ...detail, request_id: 'b', request_code: 'AMB-B', status: 'FLEET_ASSIGNED' }
+    );
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({
+      order_id: 'ORDER-AMB-A',
+      service_type: 'AMBULANCE',
+      target_status: 'ARRIVED_HOSPITAL',
+      transaction_status: 'pending',
+      payment_token: 'mock',
+      gross_amount: 180000,
+      expiry_time: new Date(Date.now() - 1_000).toISOString(),
+    });
+    const view = renderWithClient(<AmbulanceTrackingPage requestId="a" />);
+    expect(await screen.findByText('Menuju Rumah Sakit')).toBeVisible();
+    socketConnected = false;
+    view.rerender(<AmbulanceTrackingPage requestId="a" />);
+    arrived = true;
+    socketConnected = true;
+    view.rerender(<AmbulanceTrackingPage requestId="a" />);
+    expect(
+      await screen.findByRole('button', { name: 'Lihat Tagihan Ambulans' })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Bayar Tagihan Ambulans' })
+    ).not.toBeInTheDocument();
+    expect(get).toHaveBeenCalledTimes(1);
+    act(() =>
+      capturedStatusHandler?.({
+        request_id: 'a',
+        previous_status: 'ON_SCENE',
+        current_status: 'EN_ROUTE_HOSPITAL',
+        total_fare: '0',
+      })
+    );
+    expect(screen.getByText('Tiba di Rumah Sakit')).toBeVisible();
+    act(() =>
+      capturedLocationHandler?.({
+        request_id: 'a',
+        fleet_id: 'f',
+        latitude: -6.2,
+        longitude: 106.8,
+        status: 'ARRIVED_HOSPITAL',
+        estimated_arrival_minutes: 3,
+        recorded_at: '',
+      })
+    );
+    expect(await screen.findByText('ETA 3')).toBeVisible();
+    view.rerender(<AmbulanceTrackingPage requestId="b" />);
+    expect(await screen.findByText('Pelacakan Ambulans AMB-B')).toBeVisible();
+    act(() =>
+      capturedStatusHandler?.({
+        request_id: 'a',
+        previous_status: 'FLEET_ASSIGNED',
+        current_status: 'ARRIVED_HOSPITAL',
+        total_fare: '180000',
+        payment_details: {
+          order_id: 'ORDER-AMB-A',
+          gross_amount: 180000,
+          snap_token: 'mock',
+          redirect_url: '',
+        },
+      })
+    );
+    expect(screen.queryByText('ETA 3')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Tagihan Ambulans/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Armada Ditugaskan')).toBeVisible();
+  });
+
+  it.each(['status', 'reconnect'])(
+    'membaca ulang detail setelah %s mendahului jawaban GET pertama',
+    async (trigger) => {
+      const before = {
+        request_id: 'amb-first',
+        request_code: 'AMB-FIRST',
+        status: 'EN_ROUTE_HOSPITAL',
+        pickup_address: 'Jl. Uji',
+        pickup_latitude: -6.2,
+        pickup_longitude: 106.8,
+        total_fare: '0',
+        created_at: '',
+      };
+      let firstReply!: (detail: AmbulanceRequestDetail) => void;
+      vi.mocked(getAmbulanceRequestDetail)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            firstReply = resolve;
+          })
+        )
+        .mockResolvedValue({ ...before, status: 'ARRIVED_HOSPITAL' });
+      vi.spyOn(apiClient, 'get').mockResolvedValue({
+        order_id: 'ORDER-AMB-FIRST',
+        transaction_status: 'pending',
+        target_status: 'ARRIVED_HOSPITAL',
+        service_type: 'AMBULANCE',
+        payment_token: 'mock-token',
+      });
+      const page = <AmbulanceTrackingPage requestId="amb-first" />;
+      const view = renderWithClient(page);
+      await waitFor(() => expect(getAmbulanceRequestDetail).toHaveBeenCalledTimes(1));
+      if (trigger === 'reconnect') {
+        socketConnected = false;
+        view.rerender(<AmbulanceTrackingPage requestId="amb-first" />);
+        socketConnected = true;
+        view.rerender(<AmbulanceTrackingPage requestId="amb-first" />);
+        expect(getAmbulanceRequestDetail).toHaveBeenCalledTimes(1);
+      } else {
+        act(() =>
+          capturedStatusHandler?.({
+            request_id: 'amb-first',
+            previous_status: 'EN_ROUTE_HOSPITAL',
+            current_status: 'ARRIVED_HOSPITAL',
+            total_fare: '185000',
+          })
+        );
+      }
+      act(() => firstReply(before));
+      expect(
+        await screen.findByRole('button', { name: 'Bayar Tagihan Ambulans' })
+      ).toBeVisible();
+      expect(getAmbulanceRequestDetail).toHaveBeenCalledTimes(2);
+    }
+  );
 
   it('mengizinkan pembatalan sebelum menuju rumah sakit dan menangani gagal muat', async () => {
     const user = userEvent.setup();

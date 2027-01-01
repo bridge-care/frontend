@@ -84,9 +84,7 @@ export function DriverCompanionConsole() {
   });
 
   const requests: AmbulanceRequestItem[] = requestsQuery.data?.data ?? [];
-  const activeTask =
-    requests.find((r) => r.status !== 'COMPLETED' && r.status !== 'CANCELLED') ||
-    requests[0];
+  const activeTask = requests.find((r) => NEXT_STAGE[r.status]) || requests[0];
 
   const handleSimulateRouteStep = () => {
     const point = JAKARTA_SIMULATOR_ROUTE[simIndex % JAKARTA_SIMULATOR_ROUTE.length];
@@ -216,6 +214,7 @@ export function DriverCompanionConsole() {
                 type="button"
                 size="sm"
                 variant="outline"
+                disabled={!nextAction}
                 isLoading={locationMutation.isPending}
                 onClick={() =>
                   locationMutation.mutate({
@@ -231,6 +230,7 @@ export function DriverCompanionConsole() {
                 type="button"
                 size="sm"
                 variant="outline"
+                disabled={!nextAction}
                 isLoading={locationMutation.isPending}
                 onClick={handleSimulateRouteStep}
                 leftIcon={<Navigation className="w-3.5 h-3.5" />}

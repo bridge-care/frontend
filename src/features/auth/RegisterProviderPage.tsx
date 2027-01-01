@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { parseWholeRupiah, wholeRupiahMessage } from '@/lib/rupiah';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -36,6 +37,7 @@ export function RegisterProviderPage({
   const [sipNumber, setSipNumber] = useState('');
   const [specialization, setSpecialization] = useState('');
   const [hourlyRate, setHourlyRate] = useState('150000');
+  const [rateError, setRateError] = useState('');
   const [bio, setBio] = useState('');
   const [strFile, setStrFile] = useState<File | null>(null);
   const [sipFile, setSipFile] = useState<File | null>(null);
@@ -54,6 +56,11 @@ export function RegisterProviderPage({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const rate = parseWholeRupiah(hourlyRate);
+    if (rate === null) {
+      setRateError(wholeRupiahMessage);
+      return;
+    }
     await submitRegistration(
       {
         email: email.trim(),
@@ -64,7 +71,7 @@ export function RegisterProviderPage({
         str_number: strNumber.trim(),
         sip_number: sipNumber.trim(),
         specialization: specialization.trim(),
-        hourly_rate: Number(hourlyRate) || 150000,
+        hourly_rate: rate,
         bio: bio.trim() || null,
       },
       strFile,
@@ -189,13 +196,16 @@ export function RegisterProviderPage({
           />
           <Input
             id="provider-rate"
-            type="number"
-            min={50000}
-            step={10000}
+            inputMode="numeric"
             label="Tarif per Jam (Rp)"
+            aria-required="true"
+            aria-invalid={Boolean(rateError)}
             value={hourlyRate}
-            onChange={(e) => setHourlyRate(e.target.value)}
-            required
+            error={rateError}
+            onChange={(e) => {
+              setHourlyRate(e.target.value);
+              setRateError('');
+            }}
           />
         </div>
 

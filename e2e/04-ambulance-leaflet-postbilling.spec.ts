@@ -114,9 +114,7 @@ test.describe('Panggilan Ambulans, Peta Leaflet, Telemetri GPS, dan Tagihan', ()
     await settleMidtransOrder(request, orderId, undefined, patientAuth.accessToken);
     await patientPage.reload();
     await expect(
-      patientPage
-        .locator('tr', { hasText: orderId })
-        .getByText(/Selesai|Lunas|Terkonfirmasi/i)
+      patientPage.locator('tr', { hasText: orderId }).getByText('Pesanan terkonfirmasi')
     ).toBeVisible();
 
     await driverContext.close();

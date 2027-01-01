@@ -100,6 +100,7 @@ describe('SlotBookingWizard Component', () => {
           requestId: 'req-slot-409',
         })
       )
+      .mockRejectedValueOnce(new ApiError({ statusCode: 503, message: 'Unavailable' }))
       .mockResolvedValueOnce({
         booking_id: 'bkg-1',
         booking_code: 'HC-20261220-001',
@@ -152,8 +153,16 @@ describe('SlotBookingWizard Component', () => {
     expect(addressInput).toHaveValue('Jl. Kemang Raya No. 12, Jakarta Selatan');
 
     await userEvent.click(submitBtn);
+    expect(await screen.findByText(/Pesanan belum dibuat/i)).toBeInTheDocument();
+    expect(onBookingSuccess).not.toHaveBeenCalled();
+    await userEvent.click(submitBtn);
 
     await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledTimes(3);
+      expect(vi.mocked(apiClient.post).mock.calls[2]?.[2]?.idempotencyKey).toBe(
+        vi.mocked(apiClient.post).mock.calls[1]?.[2]?.idempotencyKey
+      );
+      expect(onBookingSuccess).toHaveBeenCalledTimes(1);
       expect(apiClient.post).toHaveBeenCalledWith(
         '/api/v1/bookings',
         expect.objectContaining({

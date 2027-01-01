@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AmbulanceTrackingPage } from '@/features/ambulance/AmbulanceTrackingPage';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -67,7 +66,6 @@ export function RegisterProviderRouteView() {
 }
 
 export function BookingRouteView() {
-  const queryClient = useQueryClient();
   const [activePayment, setActivePayment] = useState<PaymentModalItem | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
@@ -83,10 +81,6 @@ export function BookingRouteView() {
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
         payment={activePayment}
-        onPaymentSettled={() => {
-          void queryClient.invalidateQueries({ queryKey: ['providerSlots'] });
-          void queryClient.invalidateQueries({ queryKey: ['myPayments'] });
-        }}
       />
     </>
   );
@@ -94,7 +88,6 @@ export function BookingRouteView() {
 
 export function ConsultationRouteView() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [activePayment, setActivePayment] = useState<PaymentModalItem | null>(null);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
@@ -113,6 +106,7 @@ export function ConsultationRouteView() {
             redirect_url: details.redirectUrl,
             service_type: 'CONSULTATION',
             initial_status: 'PENDING_PAYMENT',
+            transaction_status: 'PENDING',
           });
           setIsPaymentOpen(true);
         }}
@@ -121,10 +115,6 @@ export function ConsultationRouteView() {
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
         payment={activePayment}
-        onPaymentSettled={() => {
-          void queryClient.invalidateQueries({ queryKey: ['myConsultations'] });
-          void queryClient.invalidateQueries({ queryKey: ['myPayments'] });
-        }}
       />
     </>
   );

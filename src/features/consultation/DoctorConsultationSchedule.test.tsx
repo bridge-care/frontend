@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '@/lib/apiClient';
+import { apiClient, ApiError } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/authStore';
 import { DoctorConsultationSchedule } from './DoctorConsultationSchedule';
 
@@ -67,17 +67,26 @@ describe('DoctorConsultationSchedule Component', () => {
       },
     });
 
-    vi.mocked(apiClient.post).mockResolvedValueOnce({
-      consultation_id: 'c-new-01',
-      consultation_code: 'CONS-NEW-01',
-      status: 'PENDING_PAYMENT',
-      payment_details: {
-        order_id: 'ORDER-01',
-        snap_token: 'snap-token-01',
-        redirect_url: 'https://sandbox.midtrans.com/snap-token-01',
-      },
-      price: 150000,
-    });
+    vi.mocked(apiClient.post)
+      .mockRejectedValueOnce(new ApiError({ statusCode: 503, message: 'Unavailable' }))
+      .mockRejectedValueOnce(
+        new ApiError({
+          statusCode: 409,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'In flight',
+        })
+      )
+      .mockResolvedValueOnce({
+        consultation_id: 'c-new-01',
+        consultation_code: 'CONS-NEW-01',
+        status: 'PENDING_PAYMENT',
+        payment_details: {
+          order_id: 'ORDER-01',
+          snap_token: 'snap-token-01',
+          redirect_url: 'https://sandbox.midtrans.com/snap-token-01',
+        },
+        price: 150000,
+      });
 
     const onInitiatePayment = vi.fn();
 
@@ -95,8 +104,21 @@ describe('DoctorConsultationSchedule Component', () => {
     });
 
     await userEvent.click(screen.getByRole('button', { name: /konsultasi/i }));
+    expect(await screen.findByText(/Pesanan belum dibuat/i)).toBeInTheDocument();
+    expect(onInitiatePayment).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /konsultasi/i }));
+    expect(
+      await screen.findByText(/Permintaan sebelumnya masih diproses/i)
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /konsultasi/i }));
 
     await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledTimes(3);
+      const keys = vi
+        .mocked(apiClient.post)
+        .mock.calls.map((call) => call[2]?.idempotencyKey);
+      expect(keys).toEqual([expect.any(String), keys[0], keys[0]]);
+      expect(onInitiatePayment).toHaveBeenCalledTimes(1);
       expect(apiClient.post).toHaveBeenCalledWith(
         '/api/v1/consultations',
         { doctor_id: 'doc-01', scheduled_start: null },

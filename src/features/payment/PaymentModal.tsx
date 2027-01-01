@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { CreditCard, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Modal } from '@/components/ui/Modal';
 import type { BookingCreatedResult } from '@/features/booking/types';
 import { isSafeMidtransRedirectUrl } from '@/lib/safeUrl';
+import { useAuthStore } from '@/stores/authStore';
+import { isFinalPaymentState } from './paymentStatus';
 import { DevWebhookSimulator } from './DevWebhookSimulator';
 import { PaymentSummaryBox } from './PaymentSummaryBox';
 import { loadMidtransSnap } from './snapLoader';
 import { toPaymentModalItemFromBooking, type PaymentModalItem } from './types';
+import { usePaymentStatus } from './usePaymentStatus';
 
 interface PaymentModalProps {
   isOpen: boolean;
@@ -19,73 +21,74 @@ interface PaymentModalProps {
   onPaymentSettled?: () => void;
 }
 
-export function PaymentModal({
-  isOpen,
+export function PaymentModal({ isOpen, payment, booking, ...props }: PaymentModalProps) {
+  const userId = useAuthStore((store) => store.user?.id ?? null);
+  const item = payment ?? (booking ? toPaymentModalItemFromBooking(booking) : null);
+  if (!isOpen || !item) return null;
+  return (
+    <OpenPaymentModal
+      key={JSON.stringify([userId, item.order_id])}
+      item={item}
+      {...props}
+    />
+  );
+}
+
+function OpenPaymentModal({
+  item,
   onClose,
-  payment,
-  booking,
   onPaymentSettled,
-}: PaymentModalProps) {
-  const queryClient = useQueryClient();
+}: Pick<PaymentModalProps, 'onClose' | 'onPaymentSettled'> & { item: PaymentModalItem }) {
+  const {
+    state,
+    delayed,
+    error,
+    refresh,
+    recheck,
+    accept,
+    canPay,
+    canPayNow,
+    linkOpened,
+    canReopenLink,
+    slowConfirmation,
+    markLinkOpened,
+  } = usePaymentStatus(item, 'modal', onPaymentSettled);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [overrideStatus, setOverrideStatus] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [correlationId, setCorrelationId] = useState<string | undefined>();
+  const safeRedirect = isSafeMidtransRedirectUrl(item.redirect_url);
+  const openRedirect = () => {
+    markLinkOpened();
+    window.open(item.redirect_url, '_blank', 'noopener,noreferrer');
+  };
 
-  const item: PaymentModalItem | null =
-    payment ?? (booking ? toPaymentModalItemFromBooking(booking) : null);
-
-  if (!item) {
-    return null;
-  }
-
-  const activeStatus = overrideStatus || item.initial_status || 'PENDING_PAYMENT';
-
-  const handleOpenMidtransSnap = async () => {
+  const handlePay = async () => {
+    if (!canPayNow()) return;
     setErrorMessage('');
     setCorrelationId(undefined);
     setIsProcessing(true);
     try {
-      if (item.snap_token) {
-        const snapLoaded = await loadMidtransSnap();
-        if (snapLoaded && window.snap) {
-          window.snap.pay(item.snap_token, {
-            onSuccess: () => {
-              setOverrideStatus('CONFIRMED');
-              void queryClient.invalidateQueries({
-                queryKey: ['paymentStatus', item.order_id],
-              });
-              onPaymentSettled?.();
-            },
-            onPending: () => {
-              void queryClient.invalidateQueries({
-                queryKey: ['paymentStatus', item.order_id],
-              });
-            },
-            onError: () => {
-              setErrorMessage(
-                'Pembayaran gagal melalui Snap. Anda dapat mencoba ulang atau memakai tautan pembayaran langsung.'
-              );
-            },
-            onClose: () => {
-              void queryClient.invalidateQueries({
-                queryKey: ['paymentStatus', item.order_id],
-              });
-            },
-          });
-          return;
-        }
+      const snapReady = item.snap_token && (await loadMidtransSnap());
+      if (!canPayNow()) return;
+      if (snapReady && window.snap) {
+        window.snap.pay(item.snap_token, {
+          onSuccess: accept,
+          onPending: recheck,
+          onClose: recheck,
+          onError: () =>
+            setErrorMessage(
+              'Pembayaran gagal. Coba lagi atau gunakan tautan pembayaran langsung.'
+            ),
+        });
+      } else if (safeRedirect) {
+        openRedirect();
+      } else {
+        setErrorMessage(
+          item.redirect_url
+            ? 'Tautan pembayaran Midtrans tidak valid.'
+            : 'Token dan tautan pembayaran Midtrans tidak tersedia.'
+        );
       }
-
-      if (item.redirect_url && isSafeMidtransRedirectUrl(item.redirect_url)) {
-        window.open(item.redirect_url, '_blank', 'noopener,noreferrer');
-        return;
-      }
-      if (item.redirect_url) {
-        setErrorMessage('Tautan pembayaran Midtrans tidak valid.');
-        return;
-      }
-      setErrorMessage('Token dan tautan pembayaran Midtrans tidak tersedia.');
     } finally {
       setIsProcessing(false);
     }
@@ -93,10 +96,10 @@ export function PaymentModal({
 
   return (
     <Modal
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
       title="Pembayaran Transaksi Medis"
-      description="Selesaikan pembayaran tagihan melalui gateway Midtrans Snap."
+      description="Bayar tagihan melalui Midtrans."
       footer={
         <Button variant="ghost" size="sm" onClick={onClose}>
           Tutup Dialog
@@ -104,78 +107,83 @@ export function PaymentModal({
       }
     >
       <div className="space-y-4">
-        <PaymentSummaryBox
-          item={item}
-          activeStatus={activeStatus}
-          isModalOpen={isOpen}
-          onStatusResolved={(nextStatus) => {
-            setOverrideStatus(nextStatus);
-            if (nextStatus === 'CONFIRMED' || nextStatus === 'PAID_WAITING_DOCTOR') {
-              onPaymentSettled?.();
-            }
-          }}
-        />
-
-        {errorMessage && (
+        <PaymentSummaryBox item={item} state={state} delayed={delayed} />
+        {error && (
+          <ErrorState
+            title="Status pembayaran tidak dapat diperiksa"
+            description="Status terakhir tetap ditampilkan. Coba periksa lagi."
+            onRetry={refresh}
+          />
+        )}
+        {(slowConfirmation ||
+          (linkOpened && !isFinalPaymentState(state) && state !== 'expired')) && (
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={refresh}>Periksa status pembayaran</Button>
+            {safeRedirect && canReopenLink && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (canPayNow(true)) openRedirect();
+                }}
+              >
+                Buka lagi tautan pembayaran
+              </Button>
+            )}
+          </div>
+        )}
+        {errorMessage && state === 'pending' && (
           <ErrorState
             title="Kendala Pembayaran"
             description={errorMessage}
             requestId={correlationId}
           />
         )}
-
-        <div className="space-y-2 pt-2">
-          <Button
-            variant="primary"
-            className="w-full"
-            isLoading={isProcessing}
-            onClick={() => void handleOpenMidtransSnap()}
-            leftIcon={<CreditCard className="w-4 h-4" />}
-          >
-            Bayar via Midtrans Snap
-          </Button>
-
-          {item.redirect_url && isSafeMidtransRedirectUrl(item.redirect_url) && (
+        {canPay && (
+          <div className="space-y-2 pt-2">
             <Button
-              type="button"
-              variant="outline"
-              size="sm"
               className="w-full"
-              onClick={() =>
-                window.open(item.redirect_url, '_blank', 'noopener,noreferrer')
-              }
-              leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
+              isLoading={isProcessing}
+              onClick={() => void handlePay()}
+              leftIcon={<CreditCard className="w-4 h-4" />}
             >
-              Buka Tautan Pembayaran Langsung
+              Bayar via Midtrans Snap
             </Button>
-          )}
-
-          {import.meta.env.DEV && (
-            <DevWebhookSimulator
-              orderId={item.order_id}
-              grossAmount={item.total_amount}
-              isProcessing={isProcessing}
-              onSimulateStart={() => {
-                setIsProcessing(true);
-                setErrorMessage('');
-                setCorrelationId(undefined);
-              }}
-              onSimulateSuccess={(nextStatus) => {
-                setOverrideStatus(nextStatus);
-                void queryClient.invalidateQueries({
-                  queryKey: ['paymentStatus', item.order_id],
-                });
-                void queryClient.invalidateQueries({ queryKey: ['myPayments'] });
-                onPaymentSettled?.();
-              }}
-              onSimulateError={(msg, reqId) => {
-                setErrorMessage(msg);
-                setCorrelationId(reqId);
-              }}
-              onSimulateEnd={() => setIsProcessing(false)}
-            />
-          )}
-        </div>
+            {safeRedirect && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => {
+                  if (canPayNow()) openRedirect();
+                }}
+                leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
+              >
+                Buka Tautan Pembayaran Langsung
+              </Button>
+            )}
+            {import.meta.env.DEV && (
+              <DevWebhookSimulator
+                orderId={item.order_id}
+                grossAmount={item.total_amount}
+                isProcessing={isProcessing}
+                onSimulateStart={() => {
+                  setIsProcessing(true);
+                  setErrorMessage('');
+                  setCorrelationId(undefined);
+                }}
+                onSimulateSuccess={(nextStatus) =>
+                  nextStatus === 'CONFIRMED' ? accept() : refresh()
+                }
+                onSimulateError={(msg, reqId) => {
+                  setErrorMessage(msg);
+                  setCorrelationId(reqId);
+                }}
+                onSimulateEnd={() => setIsProcessing(false)}
+              />
+            )}
+          </div>
+        )}
       </div>
     </Modal>
   );
