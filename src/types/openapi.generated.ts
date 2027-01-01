@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/.well-known/jwks.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ambil kunci publik untuk verifikasi JWT */
+        get: operations["getJSONWebKeySet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -785,7 +802,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Menyelesaikan refund manual transaksi REQUIRES_REFUND ke REFUNDED disertai entri DEBIT */
+        /** Mencatat refund manual dan entri DEBIT, lalu mengirim event refund ke domain pesanan */
         post: operations["adminProcessRefund"];
         delete?: never;
         options?: never;
@@ -1340,7 +1357,7 @@ export interface components {
             pickup_latitude: number;
             pickup_longitude: number;
             destination_hospital_name?: string | null;
-            status: string;
+            status: components["schemas"]["AmbulanceRequestStatus"];
             estimated_distance_km?: number | null;
             total_fare: number;
             /** Format: date-time */
@@ -1348,6 +1365,8 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        /** @enum {string} */
+        AmbulanceRequestStatus: "SEARCHING_FLEET" | "NO_FLEET_AVAILABLE" | "FLEET_ASSIGNED" | "EN_ROUTE_PICKUP" | "ON_SCENE" | "EN_ROUTE_HOSPITAL" | "ARRIVED_HOSPITAL" | "COMPLETED" | "CANCELLED" | "REQUIRES_REFUND" | "REFUNDED";
         AmbulanceFleetStatus: {
             /** Format: uuid */
             id: string;
@@ -1380,10 +1399,10 @@ export interface components {
         AmbulanceUpdateStatusResponse: {
             /** Format: uuid */
             request_id: string;
-            previous_status: string;
-            current_status: string;
+            previous_status: components["schemas"]["AmbulanceRequestStatus"];
+            current_status: components["schemas"]["AmbulanceRequestStatus"];
             total_fare: number;
-            payment_details?: components["schemas"]["AmbulancePostServicePayment"];
+            payment_details: components["schemas"]["AmbulancePostServicePayment"] | null;
         };
         AdminProviderItem: {
             /** Format: uuid */
@@ -1543,6 +1562,15 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description Kontak pasien belum tersalin atau gateway pembayaran tidak tersedia. Kode galat `SERVICE_UNAVAILABLE`. Jika gateway gagal setelah pesanan dibuat, pesanan dibatalkan. */
+        OrderTemporarilyUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description Batas kuota permintaan terlampaui. */
         RateLimitError: {
             headers: {
@@ -1575,6 +1603,43 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getJSONWebKeySet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Daftar kunci publik Ed25519. Tidak memuat kunci privat. */
+            200: {
+                headers: {
+                    /** @description Cache publik selama 300 detik. */
+                    "Cache-Control"?: "public, max-age=300";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        keys: {
+                            /** @enum {string} */
+                            kty: "OKP";
+                            /** @enum {string} */
+                            crv: "Ed25519";
+                            /** @enum {string} */
+                            use: "sig";
+                            /** @enum {string} */
+                            alg: "EdDSA";
+                            /** @description Identitas kunci dalam base64url tanpa padding. */
+                            kid: string;
+                            /** @description Kunci publik dalam base64url tanpa padding. */
+                            x: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -2004,6 +2069,7 @@ export interface operations {
             };
             409: components["responses"]["ConflictError"];
             422: components["responses"]["ValidationError"];
+            503: components["responses"]["OrderTemporarilyUnavailable"];
         };
     };
     getBooking: {
@@ -2105,7 +2171,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Webhook diproses atau diabaikan secara idempoten */
+            /** @description Settlement dicatat dengan action SETTLEMENT_RECORDED dan status SETTLEMENT. Konfirmasi pesanan berjalan melalui event. Notifikasi ganda diabaikan. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2310,6 +2376,7 @@ export interface operations {
             };
             409: components["responses"]["ConflictError"];
             422: components["responses"]["ValidationError"];
+            503: components["responses"]["OrderTemporarilyUnavailable"];
         };
     };
     getICEServers: {

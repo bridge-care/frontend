@@ -74,9 +74,19 @@ describe('CatalogManagementView & FleetManagementView', () => {
       createSvcDialog.getByLabelText(/Nama Layanan/i),
       'Fisioterapi Pasca Stroke'
     );
-    await user.click(
-      createSvcDialog.getByRole('button', { name: /Simpan Data Layanan/i })
-    );
+    const saveService = createSvcDialog.getByRole('button', {
+      name: /Simpan Data Layanan/i,
+    });
+    const rate = createSvcDialog.getByLabelText(/Tarif Dasar/i);
+    await user.click(saveService);
+    expect(createSvcDialog.getByText(/rupiah bulat/i)).toBeVisible();
+    await user.type(rate, '10000.50');
+    await user.click(saveService);
+    expect(createSvcDialog.getByText(/rupiah bulat/i)).toBeVisible();
+    expect(createAdminService).not.toHaveBeenCalled();
+    await user.clear(rate);
+    await user.type(rate, '10001');
+    await user.click(saveService);
     await waitFor(() => {
       expect(createAdminService).toHaveBeenCalledWith(
         expect.objectContaining({ service_name: 'Fisioterapi Pasca Stroke' })

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Textarea } from '@/components/ui/Textarea';
@@ -8,6 +9,7 @@ interface RefundProcessModalProps {
   isOpen: boolean;
   initialOrderId?: string;
   isSubmitting: boolean;
+  error?: { message: string; requestId?: string } | null;
   onClose: () => void;
   onSubmit: (orderId: string, reason: string) => void;
 }
@@ -16,6 +18,7 @@ export function RefundProcessModal({
   isOpen,
   initialOrderId = '',
   isSubmitting,
+  error,
   onClose,
   onSubmit,
 }: RefundProcessModalProps) {
@@ -32,7 +35,7 @@ export function RefundProcessModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Proses Refund Manual"
-      description="Selesaikan pengembalian dana untuk transaksi berstatus REQUIRES_REFUND."
+      description="Masukkan nomor pesanan yang perlu pengembalian dana, termasuk pesanan ambulans."
       footer={
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>
           Batal
@@ -40,10 +43,17 @@ export function RefundProcessModal({
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <ErrorState
+            title="Kendala Pengembalian Dana"
+            description={error.message}
+            requestId={error.requestId}
+          />
+        )}
         <Input
           id="refund-order-id"
           label="Nomor Pesanan (Order ID)"
-          placeholder="ORDER-HC-..."
+          placeholder="ORDER-..."
           value={orderId}
           onChange={(e) => setOrderId(e.target.value)}
           required

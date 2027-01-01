@@ -85,10 +85,21 @@ export function DoctorConsultationSchedule({
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.statusCode === 409 || err.statusCode === 422) {
+        if (
+          (err.statusCode === 409 && err.code !== 'IDEMPOTENCY_CONFLICT') ||
+          err.statusCode === 422
+        ) {
           resetKey();
         }
-        setBookingError({ message: err.message, requestId: err.requestId });
+        setBookingError({
+          message:
+            err.statusCode === 503
+              ? 'Layanan sedang sibuk. Pesanan belum dibuat. Silakan coba lagi.'
+              : err.code === 'IDEMPOTENCY_CONFLICT'
+                ? 'Permintaan sebelumnya masih diproses. Silakan coba lagi sebentar lagi.'
+                : err.message,
+          requestId: err.requestId,
+        });
       } else {
         setBookingError({ message: 'Gagal membuat sesi telekonsultasi.' });
       }

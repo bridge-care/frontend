@@ -139,15 +139,26 @@ export function SlotBookingWizard({
       onBookingSuccess(result);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.statusCode === 409 || err.statusCode === 422) {
+        if (
+          (err.statusCode === 409 && err.code !== 'IDEMPOTENCY_CONFLICT') ||
+          err.statusCode === 422
+        ) {
           resetKey();
         }
         setCorrelationId(err.requestId);
-        if (err.statusCode === 409) {
+        if (err.code === 'IDEMPOTENCY_CONFLICT') {
+          setErrorMessage(
+            'Permintaan sebelumnya masih diproses. Silakan coba lagi sebentar lagi.'
+          );
+        } else if (err.statusCode === 409) {
           setErrorMessage(
             'Slot waktu ini baru saja terkunci atau dipesan oleh pasien lain. Pilih jam atau tenaga medis lain tanpa mengulang pengisian formulir.'
           );
           void queryClient.invalidateQueries({ queryKey: ['providerSlots'] });
+        } else if (err.statusCode === 503) {
+          setErrorMessage(
+            'Layanan sedang sibuk. Pesanan belum dibuat. Silakan coba lagi.'
+          );
         } else {
           setErrorMessage(err.message);
         }

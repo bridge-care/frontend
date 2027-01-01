@@ -70,7 +70,13 @@ export function FinancialAuditLedger() {
         if (err.statusCode === 409 || err.statusCode === 422) {
           resetKey();
         }
-        setRefundError({ message: err.message, requestId: err.requestId });
+        setRefundError({
+          message:
+            err.statusCode === 409 && err.code !== 'IDEMPOTENCY_CONFLICT'
+              ? 'Pengembalian dana belum bisa diproses karena pesanan tidak berstatus perlu pengembalian dana.'
+              : err.message,
+          requestId: err.requestId,
+        });
       } else {
         setRefundError({ message: 'Gagal memproses refund manual.' });
       }
@@ -155,14 +161,6 @@ export function FinancialAuditLedger() {
         </div>
       )}
 
-      {refundError && (
-        <ErrorState
-          title="Kendala Proses Refund"
-          description={refundError.message}
-          requestId={refundError.requestId}
-        />
-      )}
-
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-card border border-surface-border rounded-card p-3">
         <Input
           id="ledger-order-search"
@@ -231,7 +229,11 @@ export function FinancialAuditLedger() {
         isOpen={refundOrderId !== null}
         initialOrderId={refundOrderId || ''}
         isSubmitting={isRefunding}
-        onClose={() => setRefundOrderId(null)}
+        error={refundError}
+        onClose={() => {
+          setRefundError(null);
+          setRefundOrderId(null);
+        }}
         onSubmit={(orderId, reason) => void handleRefundSubmit(orderId, reason)}
       />
     </div>

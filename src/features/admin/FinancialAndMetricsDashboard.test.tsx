@@ -118,7 +118,7 @@ describe('OperationsMetricsDashboard & FinancialAuditLedger', () => {
         data: [
           {
             id: 'led-1',
-            order_id: 'ORDER-HC-900',
+            order_id: 'ORDER-AMB-900',
             entry_type: 'CREDIT',
             amount: '250000',
             balance_after: '4500000',
@@ -159,19 +159,19 @@ describe('OperationsMetricsDashboard & FinancialAuditLedger', () => {
         new ApiError({
           statusCode: 409,
           code: 'CONFLICT',
-          message: 'Refund sedang diproses',
+          message: 'Order is not eligible for refund',
           requestId: 'req-rf-err',
         })
       )
       .mockResolvedValueOnce({
-        order_id: 'ORDER-HC-900',
+        order_id: 'ORDER-AMB-900',
         refund_status: 'REFUNDED',
         refunded_amount: '250000',
         processed_at: '2026-12-01T11:30:00Z',
       });
 
     renderWithClient(<FinancialAuditLedger />);
-    expect(await screen.findByText('ORDER-HC-900')).toBeInTheDocument();
+    expect(await screen.findByText('ORDER-AMB-900')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Proses Refund$/i }));
     await user.type(
@@ -179,13 +179,15 @@ describe('OperationsMetricsDashboard & FinancialAuditLedger', () => {
       'Transfer balik BCA'
     );
     await user.click(screen.getByRole('button', { name: /Konfirmasi Refund Selesai/i }));
-    expect(await screen.findByText('Refund sedang diproses')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/pesanan tidak berstatus perlu pengembalian dana/i)
+    ).toBeInTheDocument();
     expect(screen.getByText(/req-rf-e/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Konfirmasi Refund Selesai/i }));
     await waitFor(() => {
       expect(
-        screen.getByText(/Refund transaksi ORDER-HC-900 sebesar Rp 250\.000 selesai/i)
+        screen.getByText(/Refund transaksi ORDER-AMB-900 sebesar Rp 250\.000 selesai/i)
       ).toBeInTheDocument();
     });
     const firstKey = vi.mocked(processManualRefund).mock.calls[0][1];

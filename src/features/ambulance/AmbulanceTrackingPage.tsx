@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CreditCard, Phone, Truck, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -8,12 +8,13 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PaymentModal } from '@/features/payment/PaymentModal';
 import type { PaymentModalItem } from '@/features/payment/types';
+import { usePaymentStatus } from '@/features/payment/usePaymentStatus';
 import { ApiError } from '@/lib/apiClient';
 import { useAuthStore } from '@/stores/authStore';
 import type { SystemStatus } from '@/types';
 import { getAmbulanceRequestDetail, updateAmbulanceStatus } from './api';
 import { AmbulanceMap } from './components/AmbulanceMap';
-import type { AmbulancePostServicePayment } from './types';
+import type { AmbulancePostServicePayment, AmbulanceRequestDetail } from './types';
 import { useAmbulanceSocket } from './useAmbulanceSocket';
 
 interface AmbulanceTrackingPageProps {
@@ -21,31 +22,38 @@ interface AmbulanceTrackingPageProps {
 }
 
 export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps) {
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  return (
+    <AmbulanceTracking
+      key={JSON.stringify([userId, requestId])}
+      requestId={requestId}
+      userId={userId}
+    />
+  );
+}
+
+function AmbulanceTracking({
+  requestId,
+  userId,
+}: AmbulanceTrackingPageProps & { userId: string | null }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const isPatient = useAuthStore((state) => state.user?.role === 'PATIENT');
   const [livePosition, setLivePosition] = useState<{
     latitude: number;
     longitude: number;
     eta?: number | null;
   } | null>(null);
-  const [liveStatus, setLiveStatus] = useState<string | null>(null);
-  const [liveFare, setLiveFare] = useState<number | null>(null);
   const [livePayment, setLivePayment] = useState<AmbulancePostServicePayment | null>(
     null
   );
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
 
-  const detailQuery = useQuery({
-    queryKey: ['ambulanceDetail', userId, requestId],
-    enabled: Boolean(requestId),
-    queryFn: () => getAmbulanceRequestDetail(requestId),
-  });
-
   const socket = useAmbulanceSocket({
     requestId,
     enabled: Boolean(requestId),
     onLocationUpdated: (ev) => {
+      if (ev.request_id !== requestId) return;
       setLivePosition({
         latitude: ev.latitude,
         longitude: ev.longitude,
@@ -53,27 +61,73 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
       });
     },
     onStatusUpdated: (ev) => {
-      setLiveStatus(ev.current_status);
-      if (ev.total_fare !== undefined) {
-        setLiveFare(Number(ev.total_fare));
-      }
-      if (ev.payment_details) {
-        setLivePayment(ev.payment_details);
-      }
-      void queryClient.invalidateQueries({
-        queryKey: ['ambulanceDetail', userId, requestId],
-      });
+      if (ev.request_id !== requestId) return;
+      if (ev.payment_details) setLivePayment(ev.payment_details);
+      processStatus(ev.previous_status, ev.current_status, ev.total_fare);
     },
   });
 
+  const refreshDetail = useCallback(
+    async (afterFirstFetch: boolean) => {
+      const queryKey = ['ambulanceDetail', userId, requestId];
+      const detail = queryClient.getQueryState(queryKey);
+      const firstFetchInProgress =
+        detail?.data === undefined && detail?.fetchStatus === 'fetching';
+      await queryClient.invalidateQueries({ queryKey });
+      if (afterFirstFetch && firstFetchInProgress) {
+        await queryClient.refetchQueries(
+          { queryKey, type: 'active' },
+          { cancelRefetch: false }
+        );
+      }
+    },
+    [queryClient, requestId, userId]
+  );
+
+  const processStatus = (from: string, status: string, fare: number | string) => {
+    queryClient.setQueryData<AmbulanceRequestDetail>(
+      ['ambulanceDetail', userId, requestId],
+      (previous) =>
+        previous && (previous.status === from || previous.status === status)
+          ? { ...previous, status, total_fare: fare ?? previous.total_fare }
+          : previous
+    );
+    return refreshDetail(true);
+  };
+
+  const wasConnected = useRef(socket.isConnected);
+  useEffect(() => {
+    if (socket.isConnected) void refreshDetail(!wasConnected.current);
+    wasConnected.current = socket.isConnected;
+  }, [refreshDetail, socket.isConnected]);
+
+  const detailQuery = useQuery({
+    queryKey: ['ambulanceDetail', userId, requestId],
+    enabled: Boolean(requestId),
+    queryFn: () => getAmbulanceRequestDetail(requestId),
+    refetchInterval: (query) =>
+      socket.isConnected ||
+      (query.state.error instanceof ApiError &&
+        [401, 403].includes(query.state.error.statusCode)) ||
+      ['COMPLETED', 'REFUNDED', 'CANCELLED', 'NO_FLEET_AVAILABLE'].includes(
+        query.state.data?.status ?? ''
+      )
+        ? false
+        : 10_000,
+  });
+  const activeStatus = detailQuery.data?.status;
+  const orderId = detailQuery.data ? `ORDER-${detailQuery.data.request_code}` : '';
+  const invoice = usePaymentStatus(
+    { order_id: orderId, initial_status: activeStatus, service_type: 'AMBULANCE' },
+    isPatient && userId && activeStatus === 'ARRIVED_HOSPITAL' && !isPaymentOpen
+      ? 'invoice'
+      : 'passive'
+  );
+
   const cancelMutation = useMutation({
     mutationFn: () => updateAmbulanceStatus(requestId, 'CANCELLED'),
-    onSuccess: (res) => {
-      setLiveStatus(res.current_status);
-      void queryClient.invalidateQueries({
-        queryKey: ['ambulanceDetail', userId, requestId],
-      });
-    },
+    onSuccess: (res) =>
+      processStatus(res.previous_status, res.current_status, res.total_fare),
   });
 
   if (detailQuery.isLoading) {
@@ -85,7 +139,7 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
     );
   }
 
-  if (detailQuery.error || !detailQuery.data) {
+  if (!detailQuery.data) {
     return (
       <ErrorState
         title="Gagal Memuat Pelacakan Ambulans"
@@ -103,25 +157,43 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
   }
 
   const req = detailQuery.data;
-  const activeStatus = liveStatus || req.status;
-  const totalFare = liveFare ?? Number(req.total_fare || 0);
+  const paymentRecord = invoice.data;
+  const displayedStatus =
+    paymentRecord?.target_status &&
+    ['REQUIRES_REFUND', 'REFUNDED', 'COMPLETED'].includes(paymentRecord.target_status) &&
+    activeStatus === 'ARRIVED_HOSPITAL'
+      ? paymentRecord.target_status
+      : activeStatus;
+  const totalFare = Number(paymentRecord?.gross_amount ?? req.total_fare ?? 0);
   const fleetLat = livePosition?.latitude ?? req.fleet?.current_latitude;
   const fleetLng = livePosition?.longitude ?? req.fleet?.current_longitude;
   const etaMinutes = livePosition?.eta ?? req.fleet?.estimated_arrival_minutes ?? null;
   const canCancel =
     activeStatus === 'FLEET_ASSIGNED' || activeStatus === 'EN_ROUTE_PICKUP';
 
-  const modalPayment: PaymentModalItem | null = livePayment
-    ? {
-        order_id: livePayment.order_id,
-        reference_code: req.request_code,
-        total_amount: Number(livePayment.gross_amount),
-        snap_token: livePayment.snap_token,
-        redirect_url: livePayment.redirect_url,
-        service_type: 'AMBULANCE',
-        initial_status: 'PENDING_PAYMENT',
-      }
-    : null;
+  const canViewInvoice = [
+    'ARRIVED_HOSPITAL',
+    'COMPLETED',
+    'REQUIRES_REFUND',
+    'REFUNDED',
+  ].includes(displayedStatus ?? '');
+  const modalPayment: PaymentModalItem | null =
+    isPatient && (livePayment || paymentRecord)
+      ? {
+          order_id: paymentRecord?.order_id ?? livePayment?.order_id ?? orderId,
+          reference_code: req.request_code,
+          total_amount: Number(
+            paymentRecord?.gross_amount ?? livePayment?.gross_amount ?? totalFare
+          ),
+          snap_token: paymentRecord?.payment_token ?? livePayment?.snap_token ?? '',
+          redirect_url: paymentRecord?.redirect_url ?? livePayment?.redirect_url ?? '',
+          service_type: 'AMBULANCE',
+          initial_status: displayedStatus,
+          transaction_status: paymentRecord?.transaction_status,
+          expiry_time: paymentRecord?.expiry_time,
+        }
+      : null;
+  const canPay = displayedStatus === 'ARRIVED_HOSPITAL' && invoice.canPay;
 
   return (
     <div className="space-y-6">
@@ -133,13 +205,24 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
           <p className="text-xs text-text-muted">{req.pickup_address}</p>
         </div>
         <div className="flex items-center gap-2">
-          <StatusBadge status={(activeStatus as SystemStatus) || 'SEARCHING_FLEET'} />
+          <span role="status">
+            <StatusBadge
+              status={(displayedStatus as SystemStatus) || 'SEARCHING_FLEET'}
+            />
+          </span>
           <span className="text-xs text-text-muted">
             {socket.isConnected ? 'Siaran Langsung Aktif' : 'Menghubungkan...'}
           </span>
         </div>
       </div>
 
+      {detailQuery.error && (
+        <ErrorState
+          title="Status ambulans tidak dapat diperiksa"
+          description="Status terakhir tetap ditampilkan."
+          onRetry={() => void detailQuery.refetch()}
+        />
+      )}
       {socket.error && (
         <ErrorState title="Gangguan WebSocket Pelacakan" description={socket.error} />
       )}
@@ -196,6 +279,23 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
           <p className="text-sm font-bold text-primary-700">
             Total Tarif Ambulans: Rp {totalFare.toLocaleString('id-ID')}
           </p>
+          <div role="status">
+            {isPatient &&
+              displayedStatus === 'ARRIVED_HOSPITAL' &&
+              !modalPayment &&
+              !invoice.error &&
+              'Tagihan ambulans sedang disiapkan.'}
+            {displayedStatus === 'REQUIRES_REFUND' &&
+              'Pesanan tidak dapat dilanjutkan. Dana akan dikembalikan.'}
+            {displayedStatus === 'REFUNDED' && 'Dana sudah dikembalikan.'}
+          </div>
+          {invoice.error && displayedStatus === 'ARRIVED_HOSPITAL' && (
+            <ErrorState
+              title="Tagihan tidak dapat dimuat"
+              description="Coba muat kembali tagihan ambulans."
+              onRetry={invoice.refresh}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             {canCancel && (
               <Button
@@ -208,17 +308,17 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
                 Batalkan Panggilan
               </Button>
             )}
-            {modalPayment && (
+            {modalPayment && canViewInvoice && (
               <Button
                 size="sm"
                 variant="primary"
                 onClick={() => setIsPaymentOpen(true)}
                 leftIcon={<CreditCard className="w-3.5 h-3.5" />}
               >
-                Bayar Tagihan Ambulans
+                {canPay ? 'Bayar Tagihan Ambulans' : 'Lihat Tagihan Ambulans'}
               </Button>
             )}
-            {(activeStatus === 'ARRIVED_HOSPITAL' || activeStatus === 'COMPLETED') && (
+            {isPatient && canViewInvoice && (
               <Button size="sm" variant="outline" onClick={() => navigate('/billing')}>
                 Lihat di Riwayat Tagihan
               </Button>
@@ -231,9 +331,6 @@ export function AmbulanceTrackingPage({ requestId }: AmbulanceTrackingPageProps)
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
         payment={modalPayment}
-        onPaymentSettled={() => {
-          void queryClient.invalidateQueries({ queryKey: ['myPayments'] });
-        }}
       />
     </div>
   );

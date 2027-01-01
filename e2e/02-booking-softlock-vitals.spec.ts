@@ -82,7 +82,9 @@ test.describe('Reservasi Home Care, Soft-Lock 409, dan Tanda Vital', () => {
       patientAuth.accessToken
     );
 
-    await expect(page.getByText(/Pembayaran Berhasil|Terkonfirmasi/i)).toBeVisible();
+    await expect(
+      page.getByRole('dialog').getByText('Pesanan terkonfirmasi')
+    ).toBeVisible();
 
     await loginViaUi(page, 'nurse.ratna@bridgecare.id', 'Nurse123!');
     await page.goto('/provider/orders');

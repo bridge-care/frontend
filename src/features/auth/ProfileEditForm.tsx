@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { ApiError } from '@/lib/apiClient';
+import { parseWholeRupiah, wholeRupiahMessage } from '@/lib/rupiah';
 import { updateMyProfile } from './api';
 import { PatientProfileFields } from './PatientProfileFields';
 import { ProviderCredentialSection } from './ProviderCredentialSection';
@@ -46,7 +47,6 @@ export function ProfileEditForm({ profile, onSaved }: ProfileEditFormProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setIsSaving(true);
     setSuccessMsg('');
     setErrorMsg('');
     setCorrelationId(undefined);
@@ -57,8 +57,13 @@ export function ProfileEditForm({ profile, onSaved }: ProfileEditFormProps) {
     };
 
     if (isProvider) {
+      const rate = parseWholeRupiah(hourlyRate);
+      if (rate === null) {
+        setErrorMsg(wholeRupiahMessage);
+        return;
+      }
       payload.specialization = specialization.trim() || null;
-      payload.hourly_rate = hourlyRate ? Number(hourlyRate) : null;
+      payload.hourly_rate = rate;
       payload.bio = bio.trim() || null;
       payload.str_document_url = strDocUrl || null;
       payload.sip_document_url = sipDocUrl || null;
@@ -74,6 +79,7 @@ export function ProfileEditForm({ profile, onSaved }: ProfileEditFormProps) {
       payload.emergency_contact_phone = patientFields.emergencyPhone.trim() || null;
     }
 
+    setIsSaving(true);
     try {
       const updated = await updateMyProfile(payload);
       setSuccessMsg('Perubahan profil berhasil disimpan.');
@@ -147,9 +153,8 @@ export function ProfileEditForm({ profile, onSaved }: ProfileEditFormProps) {
             />
             <Input
               id="profile-hourly-rate"
-              type="number"
-              min={50000}
-              step={10000}
+              inputMode="numeric"
+              aria-required="true"
               label="Tarif per Jam (Rp)"
               value={hourlyRate}
               onChange={(e) => setHourlyRate(e.target.value)}

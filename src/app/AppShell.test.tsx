@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AppShell } from './AppShell';
 import { useAuthStore } from '@/stores/authStore';
 import { apiClient } from '@/lib/apiClient';
+import { readPaymentMarker, writePaymentMarker } from '@/lib/paymentSession';
 
 vi.mock('@/lib/apiClient', () => ({
   apiClient: {
@@ -34,6 +35,7 @@ describe('AppShell Navigation & Logout', () => {
       'drv-tok'
     );
     vi.mocked(apiClient.post).mockResolvedValueOnce(null);
+    writePaymentMarker('drv-1', 'ORDER-TEST', { acceptedAt: Date.now() });
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -58,6 +60,7 @@ describe('AppShell Navigation & Logout', () => {
         skipAuthRefresh: true,
       });
       expect(useAuthStore.getState().isAuthenticated).toBe(false);
+      expect(readPaymentMarker('drv-1', 'ORDER-TEST')).toBeUndefined();
       expect(screen.getByText('Halaman Masuk')).toBeInTheDocument();
     });
   });

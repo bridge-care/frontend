@@ -11,6 +11,7 @@ import {
   canRetryOperation,
   shouldRetryErrorResponse,
 } from '@/lib/apiHttpHelpers';
+import { apiClient } from '@/lib/apiClient';
 import type { SystemStatus } from '@/types';
 import { PaymentModal } from './PaymentModal';
 import type { MidtransSnapCallbacks } from './snapLoader';
@@ -64,6 +65,10 @@ describe('StatCard, StatusBadge, and PaymentModal branches', () => {
     const onPaymentSettled = vi.fn();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      transaction_status: 'pending',
+      target_status: 'PENDING_PAYMENT',
+    });
 
     const view = render(
       <QueryClientProvider client={qc}>
@@ -84,15 +89,16 @@ describe('StatCard, StatusBadge, and PaymentModal branches', () => {
       </QueryClientProvider>
     );
 
-    await user.click(screen.getByRole('button', { name: /Bayar via Midtrans Snap/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /Bayar via Midtrans Snap/i })
+    );
     await waitFor(() => {
       expect(window.snap?.pay).toHaveBeenCalledWith('snap-token-ok', expect.any(Object));
     });
-    capturedCallbacks?.onSuccess?.({});
     capturedCallbacks?.onPending?.({});
     capturedCallbacks?.onClose?.();
     capturedCallbacks?.onError?.({});
-    expect(onPaymentSettled).toHaveBeenCalled();
+    expect(onPaymentSettled).not.toHaveBeenCalled();
 
     await user.click(
       screen.getByRole('button', { name: /Buka Tautan Pembayaran Langsung/i })
@@ -118,7 +124,9 @@ describe('StatCard, StatusBadge, and PaymentModal branches', () => {
         />
       </QueryClientProvider>
     );
-    await user.click(screen.getByRole('button', { name: /Bayar via Midtrans Snap/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /Bayar via Midtrans Snap/i })
+    );
     expect(
       await screen.findByText(/Token dan tautan pembayaran Midtrans tidak tersedia/i)
     ).toBeInTheDocument();

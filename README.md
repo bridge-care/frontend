@@ -61,7 +61,3 @@ bun run test:e2e
 
 - Spesifikasi kontrak layanan: `openapi.yaml` pada repositori backend [bridge-care/backend](https://github.com/bridge-care/backend).
 - Orkestrasi kontainer dan layanan penunjang: [bridge-care/workspace](https://github.com/bridge-care/workspace).
-
-## Lisensi
-
-Hak cipta dilindungi oleh Bridge Care Engineering (Proprietary).
