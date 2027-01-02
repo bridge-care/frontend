@@ -18,6 +18,7 @@ import {
 } from './components/SessionCountdownBadge';
 import type { ChatMessage, WebRTCSignalData } from './types';
 import { useConsultationSocket } from './useConsultationSocket';
+import { useMessageDelivery } from './useMessageDelivery';
 import { useWebRTC } from './useWebRTC';
 
 interface ConsultationRoomProps {
@@ -27,7 +28,11 @@ interface ConsultationRoomProps {
   onOpenSummary?: () => void;
 }
 
-export function ConsultationRoom({
+export function ConsultationRoom(props: ConsultationRoomProps) {
+  return <ConsultationRoomSession key={props.consultationId} {...props} />;
+}
+
+function ConsultationRoomSession({
   consultationId,
   onLeaveRoom,
   onOpenPrescriptionForm,
@@ -88,10 +93,28 @@ export function ConsultationRoom({
     return () => clearInterval(timer);
   }, [isSessionActive, isSessionEnded]);
 
+  const delivery = useMessageDelivery(isSessionEnded, user?.id);
+
+  function closeSession() {
+    setWsSessionActive(false);
+    setWsSessionEnded(true);
+    void queryClient.invalidateQueries({
+      queryKey: ['consultation', user?.id ?? null, consultationId],
+    });
+  }
+
   const socket = useConsultationSocket({
     consultationId,
     enabled: Boolean(consultation) && !isSessionEnded,
-    onMessageReceived: (msg) => setLiveMessages((prev) => [...prev, msg]),
+    onMessageReceived: (msg) => {
+      setLiveMessages((prev) =>
+        prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
+      );
+      delivery.receive(msg);
+    },
+    onMessageFailed: (failure) => {
+      if (delivery.fail(failure)) closeSession();
+    },
     onSignalReceived: (sig) => {
       if (!isSessionActive) return;
       void webrtc.handleRemoteSignal(sig);
@@ -112,13 +135,7 @@ export function ConsultationRoom({
         setRemainingSeconds(data.remaining_seconds);
       }
     },
-    onSessionTerminated: () => {
-      setWsSessionActive(false);
-      setWsSessionEnded(true);
-      void queryClient.invalidateQueries({
-        queryKey: ['consultation', user?.id ?? null, consultationId],
-      });
-    },
+    onSessionTerminated: closeSession,
   });
 
   const webrtc = useWebRTC({
@@ -133,13 +150,7 @@ export function ConsultationRoom({
 
   const endSessionMutation = useMutation({
     mutationFn: () => endConsultationEarly(consultationId),
-    onSuccess: () => {
-      setWsSessionActive(false);
-      setWsSessionEnded(true);
-      void queryClient.invalidateQueries({
-        queryKey: ['consultation', user?.id ?? null, consultationId],
-      });
-    },
+    onSuccess: closeSession,
   });
 
   return (
@@ -240,7 +251,12 @@ export function ConsultationRoom({
           messages={messages}
           currentUserId={user?.id}
           isSessionEnded={isSessionEnded}
-          onSendMessage={(payload) => socket.sendEvent('SEND_MESSAGE', payload)}
+          isMessagePending={delivery.isMessagePending}
+          inputText={delivery.inputText}
+          onInputTextChange={delivery.setInputText}
+          messageError={delivery.messageError}
+          retryMessage={delivery.retryMessage}
+          onSendMessage={(payload) => delivery.send(payload, socket.sendEvent)}
         />
       </div>
     </div>

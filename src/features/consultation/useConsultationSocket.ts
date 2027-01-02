@@ -2,10 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '@/lib/apiClient';
 import type { ChatMessage, WebRTCSignalData } from './types';
 
+export interface MessageFailure {
+  message_id?: string;
+  code: 'SESSION_ENDED' | 'RETRY_LATER' | 'MESSAGE_REJECTED';
+  message: string;
+}
+
 interface UseConsultationSocketOptions {
   consultationId: string;
   enabled?: boolean;
   onMessageReceived?: (msg: ChatMessage) => void;
+  onMessageFailed?: (failure: MessageFailure) => void;
   onSignalReceived?: (signal: WebRTCSignalData) => void;
   onSessionEngaged?: (data: {
     consultation_id: string;
@@ -22,6 +29,7 @@ export function useConsultationSocket({
   consultationId,
   enabled = true,
   onMessageReceived,
+  onMessageFailed,
   onSignalReceived,
   onSessionEngaged,
   onSessionWarning,
@@ -36,6 +44,7 @@ export function useConsultationSocket({
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handlersRef = useRef({
     onMessageReceived,
+    onMessageFailed,
     onSignalReceived,
     onSessionEngaged,
     onSessionWarning,
@@ -45,6 +54,7 @@ export function useConsultationSocket({
   useEffect(() => {
     handlersRef.current = {
       onMessageReceived,
+      onMessageFailed,
       onSignalReceived,
       onSessionEngaged,
       onSessionWarning,
@@ -52,9 +62,14 @@ export function useConsultationSocket({
     };
   });
 
-  const sendEvent = useCallback((event: string, data: unknown) => {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ event, data }));
+  const sendEvent = useCallback((event: string, data: unknown): boolean => {
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    try {
+      socket.send(JSON.stringify({ event, data }));
+      return true;
+    } catch {
+      return false;
     }
   }, []);
 
@@ -86,6 +101,7 @@ export function useConsultationSocket({
         };
 
         socket.onmessage = (event) => {
+          if (disposed) return;
           try {
             const parsed = JSON.parse(event.data as string) as {
               event: string;
@@ -94,6 +110,8 @@ export function useConsultationSocket({
             const h = handlersRef.current;
             if (parsed.event === 'SEND_MESSAGE') {
               h.onMessageReceived?.(parsed.data as ChatMessage);
+            } else if (parsed.event === 'MESSAGE_FAILED') {
+              h.onMessageFailed?.(parsed.data as MessageFailure);
             } else if (parsed.event === 'WEBRTC_SIGNAL') {
               h.onSignalReceived?.(parsed.data as WebRTCSignalData);
             } else if (parsed.event === 'SESSION_ENGAGED') {
@@ -119,13 +137,14 @@ export function useConsultationSocket({
         };
 
         socket.onclose = (event) => {
+          if (disposed) return;
           setIsConnected(false);
           if (event.code === 1000) {
             normalClosedRef.current = true;
             handlersRef.current.onSessionTerminated?.(event.reason || 'NORMAL_CLOSURE');
             return;
           }
-          if (normalClosedRef.current || disposed) {
+          if (normalClosedRef.current) {
             return;
           }
           if (attemptCount < MAX_RECONNECT_ATTEMPTS) {
@@ -164,9 +183,9 @@ export function useConsultationSocket({
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
       }
-      if (wsRef.current) {
-        wsRef.current.close(1000, 'Component unmounted');
-      }
+      const socket = wsRef.current;
+      wsRef.current = null;
+      socket?.close(1000, 'Component unmounted');
     };
   }, [consultationId, enabled]);
 

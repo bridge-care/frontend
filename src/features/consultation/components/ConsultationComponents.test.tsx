@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { uploadMedicalDocument } from '@/features/auth/api';
@@ -106,12 +106,14 @@ describe('Consultation sub-components', () => {
         ]}
         currentUserId="u-1"
         isSessionEnded={false}
+        inputText="Halo Dokter"
+        onInputTextChange={vi.fn()}
+        messageError=""
         onSendMessage={onSendMessage}
       />
     );
 
-    const input = screen.getByLabelText('Tulis pesan klinis');
-    await user.type(input, 'Halo Dokter{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Kirim pesan' }));
     expect(onSendMessage).toHaveBeenCalledWith({
       content: 'Halo Dokter',
       message_type: 'TEXT',
@@ -131,6 +133,94 @@ describe('Consultation sub-components', () => {
     const pdfFile = new File(['x'], 'big.pdf', { type: 'application/pdf' });
     await user.upload(fileInput, pdfFile);
     expect(await screen.findByText('Berkas terlalu besar')).toBeInTheDocument();
+  });
+
+  it.each([
+    'selesai setelah sesi ditutup',
+    'gagal setelah sesi ditutup',
+    'gagal sebelum sesi ditutup',
+  ])('tidak meneruskan hasil unggah yang %s', async (timing) => {
+    const user = userEvent.setup();
+    const onSendMessage = vi.fn();
+    let settleUpload: () => void = () => {
+      throw new Error('Unggahan belum dimulai.');
+    };
+    vi.mocked(uploadMedicalDocument).mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          settleUpload = () => {
+            if (timing.startsWith('gagal')) {
+              reject(new ApiError({ statusCode: 413, message: 'Berkas terlalu besar' }));
+              return;
+            }
+            resolve({
+              id: 'doc-lab-1',
+              url: '/api/v1/uploads/44444444-4444-4444-8444-444444444444',
+              filename: 'lab.png',
+              mime_type: 'image/png',
+              size_bytes: 100,
+            });
+          };
+        })
+    );
+    const props = {
+      messages: [],
+      inputText: '',
+      onInputTextChange: vi.fn(),
+      messageError: '',
+      onSendMessage,
+    };
+    const { rerender } = render(
+      <ConsultationChatPanel {...props} isSessionEnded={false} />
+    );
+    await user.upload(
+      screen.getByLabelText('Unggah lampiran obrolan'),
+      new File(['x'], 'lab.png', { type: 'image/png' })
+    );
+    if (timing === 'gagal sebelum sesi ditutup') {
+      await act(async () => settleUpload());
+      expect(screen.getByRole('alert')).toHaveTextContent('Berkas terlalu besar');
+    }
+    rerender(<ConsultationChatPanel {...props} isSessionEnded />);
+    if (timing !== 'gagal sebelum sesi ditutup') {
+      await act(async () => settleUpload());
+    }
+    expect(onSendMessage).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('menawarkan kirim ulang hanya untuk lampiran yang sudah diunggah', async () => {
+    const user = userEvent.setup();
+    const onSendMessage = vi.fn();
+    const attachment = {
+      content: 'hasil.pdf',
+      message_type: 'DOCUMENT' as const,
+      file_url: '/api/v1/uploads/66666666-6666-4666-8666-666666666666',
+    };
+    const props = {
+      messages: [],
+      isSessionEnded: false,
+      inputText: '',
+      onInputTextChange: vi.fn(),
+      messageError: '',
+      onSendMessage,
+    };
+    const { rerender } = render(
+      <ConsultationChatPanel {...props} retryMessage={attachment} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Kirim ulang lampiran' }));
+    expect(onSendMessage).toHaveBeenCalledWith(attachment);
+    expect(uploadMedicalDocument).not.toHaveBeenCalled();
+
+    rerender(
+      <ConsultationChatPanel
+        {...props}
+        retryMessage={{ content: 'Halo', message_type: 'TEXT' }}
+      />
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Kirim ulang lampiran' })
+    ).not.toBeInTheDocument();
   });
 
   it('memuat jadwal praktik pada DoctorBookingCard dan mengubah baris MedicineRowList', async () => {
