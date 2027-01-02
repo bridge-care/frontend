@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Download, Paperclip, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { uploadMedicalDocument } from '@/features/auth/api';
@@ -32,43 +32,68 @@ function AuthorizedChatImage({ fileUrl, alt }: { fileUrl: string; alt: string })
   );
 }
 
+export interface OutgoingChatMessage {
+  content: string;
+  message_type: 'TEXT' | 'IMAGE' | 'DOCUMENT';
+  file_url?: string;
+}
+
 interface ConsultationChatPanelProps {
   messages: ChatMessage[];
   currentUserId?: string;
   isSessionEnded: boolean;
-  onSendMessage: (payload: {
-    content: string;
-    message_type: 'TEXT' | 'IMAGE' | 'DOCUMENT';
-    file_url?: string;
-  }) => void;
+  isMessagePending?: boolean;
+  inputText: string;
+  onInputTextChange: (value: string) => void;
+  messageError: string;
+  retryMessage?: OutgoingChatMessage | null;
+  onSendMessage: (payload: OutgoingChatMessage) => void;
 }
 
 export function ConsultationChatPanel({
   messages,
   currentUserId,
   isSessionEnded,
+  isMessagePending = false,
+  inputText,
+  onInputTextChange,
+  messageError,
+  retryMessage,
   onSendMessage,
 }: ConsultationChatPanelProps) {
-  const [inputText, setInputText] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  const canDeliverUpload = useRef(false);
+  const isChatLocked = isSessionEnded || isMessagePending;
+  const retryAttachment =
+    retryMessage?.message_type === 'IMAGE' || retryMessage?.message_type === 'DOCUMENT'
+      ? retryMessage
+      : null;
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
-  const handleSubmitText = () => {
+  useLayoutEffect(() => {
+    canDeliverUpload.current = !isSessionEnded;
+    return () => {
+      canDeliverUpload.current = false;
+    };
+  }, [isSessionEnded]);
+
+  const handleSubmitText = (): void => {
     const trimmed = inputText.trim();
-    if (!trimmed || isSessionEnded) return;
+    if (!trimmed || isChatLocked || isUploading) return;
     onSendMessage({ content: trimmed, message_type: 'TEXT' });
-    setInputText('');
   };
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (
+    event: ChangeEvent<HTMLInputElement>
+  ): Promise<void> => {
     const file = event.target.files?.[0];
-    if (!file || isSessionEnded) return;
+    if (!file || isChatLocked || isUploading || retryAttachment) return;
     if (file.size > MAX_CHAT_FILE_BYTES) {
       setUploadError('Ukuran lampiran melebihi batas maksimal 5MB.');
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -86,12 +111,14 @@ export function ConsultationChatPanel({
     setUploadError('');
     try {
       const uploaded = await uploadMedicalDocument(file);
+      if (!canDeliverUpload.current) return;
       onSendMessage({
         content: file.name,
         message_type: file.type.startsWith('image/') ? 'IMAGE' : 'DOCUMENT',
         file_url: uploaded.url,
       });
     } catch (err) {
+      if (!canDeliverUpload.current) return;
       setUploadError(
         err instanceof ApiError ? err.message : 'Gagal mengunggah lampiran konsultasi.'
       );
@@ -165,10 +192,34 @@ export function ConsultationChatPanel({
       </div>
 
       <div className="p-3 border-t border-surface-border bg-surface-card space-y-2">
-        {uploadError && (
+        {messageError && (
+          <p className="text-[11px] text-danger-600" role="alert">
+            {messageError}
+          </p>
+        )}
+        {!isSessionEnded && uploadError && (
           <p className="text-[11px] text-danger-600" role="alert">
             {uploadError}
           </p>
+        )}
+        {retryAttachment && !isSessionEnded && (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isChatLocked || isUploading}
+              onClick={() => onSendMessage(retryAttachment)}
+            >
+              Kirim ulang lampiran
+            </Button>
+            <span
+              className="min-w-0 truncate text-xs text-text-muted"
+              title={retryAttachment.content}
+            >
+              {retryAttachment.content}
+            </span>
+          </div>
         )}
         <input
           type="file"
@@ -177,7 +228,7 @@ export function ConsultationChatPanel({
           ref={fileInputRef}
           onChange={(e) => void handleFileChange(e)}
           className="hidden"
-          disabled={isSessionEnded}
+          disabled={isChatLocked || isUploading || Boolean(retryAttachment)}
         />
         <div className="flex items-center gap-2">
           <Button
@@ -185,7 +236,7 @@ export function ConsultationChatPanel({
             variant="ghost"
             size="sm"
             aria-label="Lampirkan berkas"
-            disabled={isSessionEnded}
+            disabled={isChatLocked || Boolean(retryAttachment)}
             onClick={() => fileInputRef.current?.click()}
             isLoading={isUploading}
             leftIcon={<Paperclip className="w-4 h-4 text-text-muted" />}
@@ -195,8 +246,9 @@ export function ConsultationChatPanel({
             aria-label="Tulis pesan klinis"
             placeholder="Tulis pesan klinis..."
             disabled={isSessionEnded}
+            readOnly={isMessagePending}
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
+            onChange={(e) => onInputTextChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSubmitText()}
             className="flex-1 bg-surface-bg border border-surface-border rounded-control px-3 py-1.5 text-xs text-text-main focus:outline-hidden focus:border-primary-500 disabled:opacity-50"
           />
@@ -205,7 +257,7 @@ export function ConsultationChatPanel({
             variant="primary"
             size="sm"
             aria-label="Kirim pesan"
-            disabled={isSessionEnded}
+            disabled={isChatLocked || isUploading}
             onClick={handleSubmitText}
             leftIcon={<Send className="w-3.5 h-3.5" />}
           />
