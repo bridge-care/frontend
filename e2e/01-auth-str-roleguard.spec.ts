@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginViaUi } from './helpers/apiHelpers';
+import { loginViaUi, SEED_USER_PASSWORD } from './helpers/apiHelpers';
 
 test.describe('Autentikasi, Unggah STR/SIP, dan RoleGuard', () => {
   test('registrasi pasien, cek sesi memori, blokir RoleGuard, dan verifikasi nakes oleh admin', async ({
@@ -17,11 +17,11 @@ test.describe('Autentikasi, Unggah STR/SIP, dan RoleGuard', () => {
     await page.locator('#patient-fullname').fill(`Pasien Uji ${suffix}`);
     await page.locator('#patient-phone').fill(patientPhone);
     await page.locator('#patient-email').fill(patientEmail);
-    await page.locator('#patient-password').fill('Patient123!');
+    await page.locator('#patient-password').fill(SEED_USER_PASSWORD);
     await page.getByRole('button', { name: /Daftar Sebagai Pasien/i }).click();
     await page.waitForURL('**/auth/login');
 
-    await loginViaUi(page, patientEmail, 'Patient123!');
+    await loginViaUi(page, patientEmail, SEED_USER_PASSWORD);
 
     const storedKeys = await page.evaluate(() => ({
       accessToken: window.localStorage.getItem('access_token'),
@@ -39,7 +39,7 @@ test.describe('Autentikasi, Unggah STR/SIP, dan RoleGuard', () => {
     await page.locator('#provider-fullname').fill(`Ns. Uji ${suffix}`);
     await page.locator('#provider-phone').fill(providerPhone);
     await page.locator('#provider-email').fill(providerEmail);
-    await page.locator('#provider-password').fill('Nurse123!');
+    await page.locator('#provider-password').fill(SEED_USER_PASSWORD);
     await page.locator('#provider-str').fill(providerStr);
     await page.locator('#provider-sip').fill(providerSip);
 
@@ -62,7 +62,7 @@ test.describe('Autentikasi, Unggah STR/SIP, dan RoleGuard', () => {
     await page.waitForURL('**/profile');
     await expect(page.getByText(new RegExp(`Ns\\. Uji ${suffix}`))).toBeVisible();
 
-    await loginViaUi(page, 'admin@bridgecare.id', 'Admin123!');
+    await loginViaUi(page, 'admin@bridgecare.id', SEED_USER_PASSWORD);
     await page.goto('/admin/providers');
     await expect(page.getByText(`Ns. Uji ${suffix}`)).toBeVisible();
 

@@ -1,7 +1,7 @@
 # ADR-007: Alokasi Port Non-Generik Server Pengembangan dan Proxy HMR
 
 **Tanggal:** 2026-12-19  
-**Status:** Diterima
+**Status:** Diterima. Target proxy pada keputusan di bawah bersifat historis; target sekarang adalah `http://127.0.0.1:28488` di host dan `http://caddy:80` di Compose.
 
 ## Konteks
 

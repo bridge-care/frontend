@@ -37,7 +37,7 @@ jobs:
 
       - name: Verify OpenAPI TypeScript contract
         env:
-          OPENAPI_SPEC_SOURCE: https://raw.githubusercontent.com/bridge-care/backend/f37adeec41d088dbcde81fd128ee3c8491114fbd/docs/openapi/openapi.yaml
+          OPENAPI_SPEC_SOURCE: https://raw.githubusercontent.com/bridge-care/backend/2af30b3087f884b35a594b81a8e75846cc254c55/docs/openapi/openapi.yaml
         run: bun run api:types:check
 
       - name: Build production bundle

@@ -13,7 +13,7 @@ Antarmuka web Single Page Application (SPA) Bridge Care untuk layanan home care 
 ## Prasyarat
 
 - Bun `1.4.0` atau lebih baru.
-- Layanan backend Bridge Care berjalan secara lokal (bawaan `http://127.0.0.1:28480`) atau melalui kontainer Docker Compose.
+- Tujuh layanan backend Bridge Care berjalan di belakang Caddy (bawaan `http://127.0.0.1:28488`). Jalankan Docker Compose atau kind dari [repositori workspace](https://github.com/bridge-care/workspace).
 
 ## Modul Aplikasi Aktif
 
@@ -38,15 +38,19 @@ cp .env.example .env
 bun install --frozen-lockfile
 ```
 
-3. Jalankan server pengembangan lokal (bawaan pada `http://127.0.0.1:28481` dengan penerusan proxy `/api`, `/ws`, dan `/uploads` ke `VITE_PROXY_TARGET`):
+3. Jika backend berjalan di Docker Compose, jalankan Vite di host dan buka `http://127.0.0.1:28481`. Compose mengizinkan origin itu; Vite meneruskan `/api`, `/ws`, dan `/swagger` ke `VITE_PROXY_TARGET`:
 
 ```bash
 bun run dev
 ```
 
+Jika memakai kind, buka langsung URL yang dicetak `kind-up`. WebSocket di kind menolak origin Vite di host. Kontainer frontend di Compose memakai `VITE_PROXY_TARGET=http://caddy:80`.
+
 ## Perintah Pengujian, Validasi & Build
 
-Pengujian unit dan komponen mengunci ambang cakupan V8 minimal `80%` untuk lines, statements, dan functions serta `75%` untuk branches. Pengujian E2E Playwright membaca `PLAYWRIGHT_BASE_URL` (bawaan dari `VITE_DEV_HOST` dan `VITE_DEV_PORT`, yaitu `http://127.0.0.1:28481`) serta meneruskan API ke `VITE_PROXY_TARGET` (bawaan `http://127.0.0.1:28480`).
+Pengujian unit dan komponen mengunci ambang cakupan V8 minimal `80%` untuk lines, statements, dan functions serta `75%` untuk branches.
+
+E2E memerlukan akun hasil seed dan `MIDTRANS_SERVER_KEY` yang sama dengan `.env` workspace, tanpa awalan `VITE_`. Ikuti [panduan Playwright](docs/CLI_CHEATSHEET.md#c-menjalankan-pengujian-antarmuka-end-to-end-playwright) untuk menjalankan tes tanpa memasukkan rahasia ke riwayat shell.
 
 ```bash
 bun run lint
@@ -54,7 +58,6 @@ bun run format:check
 bun run api:types:check
 bun run test:coverage
 bun run build
-bun run test:e2e
 ```
 
 ## Repositori Terkait & Kontrak API

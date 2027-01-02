@@ -7,7 +7,11 @@ Dokumen ini memuat kumpulan perintah operasional yang digunakan untuk pengembang
 ## 1. Menjalankan Aplikasi di Lingkungan Lokal
 
 ### A. Menjalankan Server Pengembangan (Vite HMR)
-Server pengembangan lokal membaca `VITE_DEV_HOST` dan `VITE_DEV_PORT` (bawaan `http://127.0.0.1:28481`) dengan penerusan proxy `/api`, `/ws`, `/uploads`, dan `/swagger` (khusus dev) menuju `VITE_PROXY_TARGET` (bawaan `http://127.0.0.1:28480`):
+
+Jalankan Vite di host hanya jika backend berjalan di Docker Compose. Compose mengizinkan origin bawaan `http://127.0.0.1:28481`. Vite meneruskan `/api`, `/ws`, dan `/swagger` ke `VITE_PROXY_TARGET` (bawaan `http://127.0.0.1:28488`). Kontainer frontend di Compose memakai `http://caddy:80`.
+
+Jika memakai kind, buka langsung URL yang dicetak `kind-up`. WebSocket di kind menolak origin Vite di host.
+
 ```bash
 bun run dev
 ```
@@ -33,9 +37,20 @@ bun run test:coverage
 ```
 
 ### C. Menjalankan Pengujian Antarmuka End-to-End (Playwright)
-Pastikan layanan backend lokal aktif pada `VITE_PROXY_TARGET` (bawaan `http://127.0.0.1:28480`). Playwright memakai `PLAYWRIGHT_BASE_URL` (bawaan dari `VITE_DEV_HOST` dan `VITE_DEV_PORT`, yaitu `http://127.0.0.1:28481`):
+
+Siapkan akun dan data uji dengan [panduan data awal di workspace](https://github.com/bridge-care/workspace/blob/main/docs/CLI_CHEATSHEET.md#data-awal-di-docker-compose). Saat diminta, masukkan kata sandi `USER_DEFAULT_PASSWORD` yang dipakai saat seed identity. Seed ulang tidak mengganti kata sandi akun lama.
+
+Playwright perlu `MIDTRANS_SERVER_KEY` yang sama dengan `.env` workspace. Gunakan nama itu tanpa awalan `VITE_`. Jalankan perintah berikut di Bash dari direktori `frontend/`. Bun membaca `../.env` (atau berkas yang ditunjuk `PLAYWRIGHT_ENV_FILE`), sehingga nilai kunci dan kata sandi tidak masuk riwayat shell.
+
+Untuk menguji melalui Caddy, isi `PLAYWRIGHT_BASE_URL` dan `VITE_PROXY_TARGET` dengan URL Caddy. Tanpa pengaturan itu, Playwright membuka Vite di `http://127.0.0.1:28481` dan helper E2E mengirim permintaan API langsung ke `http://127.0.0.1:28488`.
+
 ```bash
-bun run test:e2e
+(
+  IFS= read -rsp 'Kata sandi akun uji: ' PLAYWRIGHT_USER_PASSWORD || exit 1
+  printf '\n'
+  export PLAYWRIGHT_USER_PASSWORD
+  env -u MIDTRANS_SERVER_KEY bun --env-file="${PLAYWRIGHT_ENV_FILE:-../.env}" run test:e2e
+)
 ```
 
 ### D. Pembangkitan & Pemeriksaan Tipe OpenAPI

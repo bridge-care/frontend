@@ -3,6 +3,7 @@ import {
   apiLogin,
   BACKEND_BASE_URL,
   loginViaUi,
+  SEED_USER_PASSWORD,
   settleMidtransOrder,
 } from './helpers/apiHelpers';
 
@@ -14,7 +15,7 @@ test.describe('Reservasi Home Care, Soft-Lock 409, dan Tanda Vital', () => {
     const patientAuth = await apiLogin(
       request,
       'sarah.santoso@bridgecare.id',
-      'Patient123!'
+      SEED_USER_PASSWORD
     );
 
     const dayOffset = 10 + (Math.floor(Date.now() / 1000) % 120);
@@ -22,7 +23,7 @@ test.describe('Reservasi Home Care, Soft-Lock 409, dan Tanda Vital', () => {
       .toISOString()
       .slice(0, 10);
 
-    await loginViaUi(page, 'sarah.santoso@bridgecare.id', 'Patient123!');
+    await loginViaUi(page, 'sarah.santoso@bridgecare.id', SEED_USER_PASSWORD);
     await page.goto('/booking');
 
     const nurseCard = page
@@ -86,7 +87,7 @@ test.describe('Reservasi Home Care, Soft-Lock 409, dan Tanda Vital', () => {
       page.getByRole('dialog').getByText('Pesanan terkonfirmasi')
     ).toBeVisible();
 
-    await loginViaUi(page, 'nurse.ratna@bridgecare.id', 'Nurse123!');
+    await loginViaUi(page, 'nurse.ratna@bridgecare.id', SEED_USER_PASSWORD);
     await page.goto('/provider/orders');
     const orderRow = page.locator('tr', { hasText: bookingBody.data.booking_code });
     await expect(orderRow).toBeVisible();
