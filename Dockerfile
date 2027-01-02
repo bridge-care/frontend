@@ -25,6 +25,11 @@ RUN bun install --frozen-lockfile
 
 COPY . .
 
+ARG VITE_API_URL
+ARG VITE_MIDTRANS_CLIENT_KEY
+ARG VITE_MIDTRANS_SNAP_URL
+ARG VITE_AMBULANCE_COVERAGE_POLYGON
+
 RUN bun run build
 
 FROM caddy:2.8-alpine AS production
