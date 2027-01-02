@@ -4,6 +4,23 @@ Seluruh perubahan relevan pada repositori Frontend Bridge Care didokumentasikan 
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
+### Perlu disiapkan
+- Gunakan backend v0.2.0. Alamat bawaannya kini `http://127.0.0.1:28488`.
+- Kunci publik Midtrans diberikan saat membangun image produksi.
+
+### Diubah
+- Status pembayaran mengikuti jawaban server, termasuk status refund.
+- Tagihan ambulans muncul sendiri setelah terbit.
+
+### Diperbaiki
+- Halaman tidak lagi kosong saat aplikasi dibuka lewat Docker Compose.
+- Pesan konsultasi yang gagal terkirim tidak hilang dan dapat dikirim ulang.
+
+### Keamanan
+- Berkas `.env` lokal tidak lagi masuk ke image.
+
 ## [0.1.0] - 2026-12-31
 
 Rilis pertama antarmuka web Bridge Care.
