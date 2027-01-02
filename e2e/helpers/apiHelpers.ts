@@ -3,7 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
-export const BACKEND_BASE_URL = process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:28480';
+export const BACKEND_BASE_URL = process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:28488';
+
+const seedPassword = process.env.PLAYWRIGHT_USER_PASSWORD;
+if (!seedPassword?.trim()) {
+  throw new Error(
+    'PLAYWRIGHT_USER_PASSWORD wajib diisi dengan USER_DEFAULT_PASSWORD yang dipakai saat seed identity.'
+  );
+}
+export const SEED_USER_PASSWORD = seedPassword;
 
 function readMidtransServerKey(): string {
   const fromEnv = process.env.MIDTRANS_SERVER_KEY?.trim();
@@ -104,7 +112,7 @@ export async function settleMidtransOrder(
     .digest('hex');
 
   const webhookRes = await request.post(
-    `${BACKEND_BASE_URL}/api/v1/payments/midtrans-webhook`,
+    `${BACKEND_BASE_URL}/api/v1/payments/webhooks/midtrans`,
     {
       data: {
         order_id: orderId,

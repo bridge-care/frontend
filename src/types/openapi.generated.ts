@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Memeriksa kesehatan koneksi PostgreSQL dan Redis */
+        /** Memeriksa koneksi PostgreSQL, Redis, dan NATS */
         get: operations["getHealth"];
         put?: never;
         post?: never;
@@ -911,7 +911,8 @@ export interface components {
             postgres: "up" | "down";
             /** @enum {string} */
             redis: "up" | "down";
-            version: string;
+            /** @enum {string} */
+            nats: "up" | "down";
         };
         UploadedFile: {
             /** Format: uuid */
@@ -2563,6 +2564,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Tiket tidak valid, sesi login telah dicabut, atau status konsultasi tidak mengizinkan koneksi. */
             401: components["responses"]["UnauthorizedError"];
             403: components["responses"]["ForbiddenError"];
         };
@@ -2782,6 +2784,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Tiket tidak valid atau sesi login telah dicabut. */
             401: components["responses"]["UnauthorizedError"];
             403: components["responses"]["ForbiddenError"];
         };

@@ -217,20 +217,52 @@ function midtransDevWebhookPlugin(
   };
 }
 
-export default defineConfig(({ mode }) => {
+function devContentSecurityPolicyPlugin(): Plugin {
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://app.sandbox.midtrans.com https://app.midtrans.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data: https://*.tile.openstreetmap.org",
+    "connect-src 'self' ws: wss: https://app.sandbox.midtrans.com https://app.midtrans.com",
+    "frame-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com",
+    "frame-ancestors 'none'",
+  ].join('; ');
+
+  return {
+    name: 'bridgecare-dev-csp',
+    apply: 'serve',
+    enforce: 'pre',
+    configureServer(server): void {
+      const proxyContexts = Object.keys(server.config.server.proxy ?? {}).map(
+        (context) => (context.startsWith('^') ? new RegExp(context) : context)
+      );
+      server.middlewares.use((req, res, next): void => {
+        const url = req.url ?? '';
+        const proxied = proxyContexts.some((context) =>
+          typeof context === 'string' ? url.startsWith(context) : context.test(url)
+        );
+        if (!proxied) res.setHeader('Content-Security-Policy', policy);
+        next();
+      });
+    },
+  };
+}
+
+export default defineConfig(({ isPreview, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const host = process.env.VITE_DEV_HOST || env.VITE_DEV_HOST || '127.0.0.1';
   const port = Number(process.env.VITE_DEV_PORT || env.VITE_DEV_PORT) || 28481;
   const hmrClientPort =
     Number(process.env.VITE_HMR_CLIENT_PORT || env.VITE_HMR_CLIENT_PORT) || port;
   const proxyTarget =
-    process.env.VITE_PROXY_TARGET || env.VITE_PROXY_TARGET || 'http://127.0.0.1:28480';
+    process.env.VITE_PROXY_TARGET || env.VITE_PROXY_TARGET || 'http://127.0.0.1:28488';
   const webhookSimulatorEnabled =
     (process.env.ENABLE_DEV_WEBHOOK_SIMULATOR || env.ENABLE_DEV_WEBHOOK_SIMULATOR) ===
       'true' && isLoopbackHost(host);
 
   return {
     plugins: [
+      ...(!isPreview ? [devContentSecurityPolicyPlugin()] : []),
       react(),
       tailwindcss(),
       ...(webhookSimulatorEnabled

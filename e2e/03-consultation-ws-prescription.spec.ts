@@ -3,6 +3,7 @@ import {
   apiLogin,
   BACKEND_BASE_URL,
   loginViaUi,
+  SEED_USER_PASSWORD,
   settleMidtransOrder,
 } from './helpers/apiHelpers';
 
@@ -14,12 +15,12 @@ test.describe('Telekonsultasi WebSocket, Penutupan Kode 1000, dan Resep Obat', (
     const patientAuth = await apiLogin(
       request,
       'sarah.santoso@bridgecare.id',
-      'Patient123!'
+      SEED_USER_PASSWORD
     );
     const doctorAuth = await apiLogin(
       request,
       'doctor.handoko@bridgecare.id',
-      'Doctor123!'
+      SEED_USER_PASSWORD
     );
 
     const scheduleSetupRes = await request.put(
@@ -62,7 +63,7 @@ test.describe('Telekonsultasi WebSocket, Penutupan Kode 1000, dan Resep Obat', (
         }
       });
 
-      await loginViaUi(patientPage, 'sarah.santoso@bridgecare.id', 'Patient123!');
+      await loginViaUi(patientPage, 'sarah.santoso@bridgecare.id', SEED_USER_PASSWORD);
       await patientPage.goto('/consultation');
       await expect(patientPage.getByText(/Dr\. Handoko/i).first()).toBeVisible();
 
@@ -93,7 +94,7 @@ test.describe('Telekonsultasi WebSocket, Penutupan Kode 1000, dan Resep Obat', (
       );
 
       await patientPage.goto(`/consultation/${consultationId}/room`);
-      await loginViaUi(doctorPage, 'doctor.handoko@bridgecare.id', 'Doctor123!');
+      await loginViaUi(doctorPage, 'doctor.handoko@bridgecare.id', SEED_USER_PASSWORD);
       await doctorPage.goto(`/consultation/${consultationId}/room`);
 
       await expect(
